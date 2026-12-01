@@ -1,8 +1,8 @@
-# InXeLaTeXbot (.NET port)
+# InXeLaTeXbot.NET
 
-C# port of the Python `InXeLaTeXbot` project, kept in the same folder layout.
+C# port of the Python `InXeLaTeXbot` project.
 
-```
+```plain
 InXeLaTeXbot-dotnet/
   InXeLaTeXbot.slnx
   src/                     # console app (Telegram bot)
@@ -22,7 +22,7 @@ InXeLaTeXbot-dotnet/
 
 ## Run
 
-```
+```sh
 dotnet run --project src/InXeLaTeXbot.csproj --configuration Release
 ```
 
@@ -32,7 +32,7 @@ the Python project.
 
 ## Test
 
-```
+```sh
 dotnet test InXeLaTeXbot.slnx --filter "Category!=Integration"
 ```
 
@@ -45,7 +45,7 @@ The legacy `pkl/{default,options,preambles,users}.pkl` files have already been c
 and installed into `resources/` (`options.json`, `preambles.json`, `users.json`).
 To re-run the conversion after the pickle files change:
 
-```
+```sh
 python InXeLaTeXbot-dotnet/tools/convert_pkl_to_json.py
 ```
 

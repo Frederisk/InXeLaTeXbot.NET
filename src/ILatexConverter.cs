@@ -3,7 +3,7 @@ namespace InXeLaTeXbot;
 public interface ILatexConverter {
     (Double Width, Double Height, Double TranslationX, Double TranslationY) ExtractBoundingBox(Int64 dpi, String pathToPdf);
 
-    (Double Width, Double Height, Double TranslationX, Double TranslationY) CorrectBoundingBoxAspectRaito(
+    (Double Width, Double Height, Double TranslationX, Double TranslationY) CorrectBoundingBoxAspectRatio(
         Int64 dpi,
         (Double Width, Double Height, Double TranslationX, Double TranslationY) boundingBox,
         Double maxWidthToHeight = 3,
