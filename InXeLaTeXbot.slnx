@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/External/">
+    <File Path=".editorconfig" />
+    <File Path="README.md" />
+  </Folder>
+  <Project Path="src/InXeLaTeXbot.csproj" />
+  <Project Path="test/InXeLaTeXbot.Tests.csproj" />
+</Solution>
