@@ -4,5 +4,5 @@
     <File Path="README.md" />
   </Folder>
   <Project Path="src/InXeLaTeXbot.csproj" />
-  <Project Path="test/InXeLaTeXbot.Tests.csproj" />
+  <Project Path="tests/InXeLaTeXbot.Tests.csproj" />
 </Solution>

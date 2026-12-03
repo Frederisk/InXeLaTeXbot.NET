@@ -1,4 +1,5 @@
-using InXeLaTeXbot;
+using InXeLaTeXbot.Configuration;
+using InXeLaTeXbot.Telegram;
 
 using Telegram.Bot;
 
@@ -25,5 +26,5 @@ if (missingResourceFiles.Count > 0) {
 }
 
 TelegramBotClient bot = new(configuration.BotToken);
-InXeLaTeXbot.InXeLaTeXbot inXeLaTeXbot = new(bot, configuration.GroupChatId);
-inXeLaTeXbot.Launch();
+TeXBot texBot = new(bot, configuration.GroupChatId);
+texBot.Launch();

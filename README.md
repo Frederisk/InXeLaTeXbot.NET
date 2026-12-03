@@ -19,7 +19,13 @@ messages.
 ```plain
 InXeLaTeXbot.slnx
 src/                     # console app (Telegram bot)
-test/                    # xUnit tests
+  Configuration/         # startup settings and runtime bootstrap
+  Data/                  # user data storage and option managers
+  Infrastructure/        # logging, process execution, queues, XML helpers
+  Resources/             # localized string resources
+  Telegram/              # bot host, update handling and Telegram replies
+  TeX/                   # TeX engines, conversion and preamble validation
+tests/                   # xUnit tests (mirrors the src folders)
 resources/               # static resources, settings.xml, users.xml
 tools/                   # pwsh scripts (legacy JSON to XML conversion)
 ```
@@ -115,7 +121,7 @@ bot are ignored. Unknown slash commands are not rendered as expressions.
 
 ## Architecture
 
-- `InXeLaTeXbot` - polling, lifecycle, update routing and inline query entry point
+- `TeXBot` - polling, lifecycle, update routing and inline query entry point
 - `MessageCommandHandler` - slash commands, text routing and pending preamble state
 - `BroadcastService` - administrative broadcasts
 - `InlineQueryResponseDispatcher` / `MessageQueryResponseDispatcher` - Telegram replies
