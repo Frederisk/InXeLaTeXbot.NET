@@ -13,25 +13,34 @@ public sealed class MessageQueryResponseDispatcher : IMessageQueryResponseDispat
     private readonly ITelegramBotClient _bot;
     private readonly ITeXConverter _texConverter;
     private readonly IResourceManager _resourceManager;
+    private readonly UserRequestQueue _requestQueue;
 
     public MessageQueryResponseDispatcher(
         ITelegramBotClient bot,
         ITeXConverter texConverter,
-        IResourceManager resourceManager) {
+        IResourceManager resourceManager,
+        UserRequestQueue? requestQueue = null) {
         _bot = bot;
         _texConverter = texConverter;
         _resourceManager = resourceManager;
+        _requestQueue = requestQueue ?? new UserRequestQueue(
+            TimeSpan.Zero,
+            new SemaphoreSlim(Math.Max(1, Environment.ProcessorCount)),
+            latestOnly: false);
     }
 
-    public void DispatchMessageQueryResponse(Message message) {
+    public void DispatchMessageQueryResponse(Message message, CancellationToken cancellationToken = default) {
         logger.Debug("Received message: " + message.Text
                      + ", id: " + message.MessageId
                      + ", from: " + message.Chat.Id);
 
-        _ = Task.Run(() => RespondToMessageQuery(message));
+        _requestQueue.Enqueue(
+            message.From!.Id,
+            token => RespondToMessageQuery(message, token),
+            cancellationToken);
     }
 
-    public async Task RespondToMessageQuery(Message message) {
+    public async Task RespondToMessageQuery(Message message, CancellationToken cancellationToken = default) {
         Int64 senderId = message.From!.Id;
         Int64 chatId = message.Chat.Id;
         Int32 messageId = message.MessageId;
@@ -43,11 +52,20 @@ public sealed class MessageQueryResponseDispatcher : IMessageQueryResponseDispat
                 expression,
                 senderId,
                 messageId.ToString() + senderId.ToString(),
-                returnPdf: true);
-            await _bot.SendDocument(chatId: chatId, document: new InputFileStream(pdfStream!, "expression.pdf"));
-            await _bot.SendPhoto(chatId: chatId, photo: new InputFileStream(imageStream));
+                returnPdf: true,
+                cancellationToken: cancellationToken);
+            await _bot.SendDocument(
+                chatId: chatId,
+                document: new InputFileStream(pdfStream!, "expression.pdf"),
+                cancellationToken: cancellationToken);
+            await _bot.SendPhoto(
+                chatId: chatId,
+                photo: new InputFileStream(imageStream),
+                cancellationToken: cancellationToken);
         } catch (ValueException err) {
             errorMessage = GetWrongSyntaxResult(expression, err.Message);
+        } catch (OperationCanceledException) {
+            logger.Debug($"Cancelled message from {senderId}, expression: {expression}");
         } catch (RequestException err) {
             errorMessage = _resourceManager.GetString("telegram_error") + err.Message;
             logger.Warn(errorMessage);
@@ -55,7 +73,10 @@ public sealed class MessageQueryResponseDispatcher : IMessageQueryResponseDispat
             logger.Warn("Uncaught exception: " + err.Message);
         } finally {
             if (errorMessage is not null) {
-                await _bot.SendMessage(chatId: chatId, text: errorMessage);
+                await _bot.SendMessage(
+                    chatId: chatId,
+                    text: errorMessage,
+                    cancellationToken: cancellationToken);
             }
 
             logger.Debug($"Answered to message from {senderId}, chatId {chatId}, expression: {expression}");

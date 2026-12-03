@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -22,39 +21,38 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
     private readonly IResourceManager _resourceManager;
     private readonly IUserOptionsManager _userOptionsManager;
     private readonly Int64 _devnullChatId;
-    private readonly ConcurrentDictionary<Int64, ManualResetEventSlim> _nextQueryArrivedEvents = new();
+    private readonly UserRequestQueue _requestQueue;
 
     public InlineQueryResponseDispatcher(
         ITelegramBotClient bot,
         ITeXConverter texConverter,
         IResourceManager resourceManager,
         IUserOptionsManager userOptionsManager,
-        Int64 devnullChatId) {
+        Int64 devnullChatId,
+        UserRequestQueue? requestQueue = null) {
         _bot = bot;
         _texConverter = texConverter;
         _resourceManager = resourceManager;
         _userOptionsManager = userOptionsManager;
         _devnullChatId = devnullChatId;
+        _requestQueue = requestQueue ?? new UserRequestQueue(
+            TimeSpan.FromMilliseconds(400),
+            new SemaphoreSlim(Math.Max(1, Environment.ProcessorCount)),
+            latestOnly: true);
     }
 
-    public void DispatchInlineQueryResponse(InlineQuery inlineQuery) {
+    public void DispatchInlineQueryResponse(InlineQuery inlineQuery, CancellationToken cancellationToken = default) {
         logger.Debug("Received inline query: " + inlineQuery.Query
                      + ", id: " + inlineQuery.Id
                      + ", from user: " + inlineQuery.From!.Id);
 
-        if (_nextQueryArrivedEvents.TryGetValue(inlineQuery.From.Id, out ManualResetEventSlim? previousEvent)) {
-            previousEvent.Set();
-        }
-
-        ManualResetEventSlim nextQueryArrivedEvent = new(false);
-        _nextQueryArrivedEvents[inlineQuery.From.Id] = nextQueryArrivedEvent;
-
-        // Python spawned a Process and joined it on a thread; the C# port runs the same
-        // work on the thread pool (decision confirmed with the user).
-        _ = Task.Run(() => RespondToInlineQuery(inlineQuery, nextQueryArrivedEvent));
+        _requestQueue.Enqueue(
+            inlineQuery.From.Id,
+            token => RespondToInlineQuery(inlineQuery, token),
+            cancellationToken);
     }
 
-    public async Task RespondToInlineQuery(InlineQuery inlineQuery, ManualResetEventSlim nextQueryArrivedEvent) {
+    public async Task RespondToInlineQuery(InlineQuery inlineQuery, CancellationToken cancellationToken = default) {
         Int64 senderId = inlineQuery.From!.Id;
         String queryId = inlineQuery.Id;
         String expression = inlineQuery.Query ?? String.Empty;
@@ -68,38 +66,34 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
             (MemoryStream expressionPngFileStream, _) = _texConverter.ConvertExpression(
                 expression,
                 senderId,
-                queryId + "_" + senderId);
-            if (!nextQueryArrivedEvent.IsSet) {
-                result = await UploadImage(
-                    expressionPngFileStream,
-                    expression,
-                    caption,
-                    _userOptionsManager.GetCodeInCaptionOption(senderId));
-            }
+                queryId + "_" + senderId,
+                cancellationToken: cancellationToken);
+            result = await UploadImage(
+                expressionPngFileStream,
+                expression,
+                caption,
+                _userOptionsManager.GetCodeInCaptionOption(senderId),
+                cancellationToken);
         } catch (ValueException err) {
             result = GetWrongSyntaxResult(expression, err.Message);
+        } catch (OperationCanceledException) {
+            logger.Debug($"Cancelled inline query from {senderId}, expression: {expression}");
         } catch (RequestException err) {
             String errorMessage = _resourceManager.GetString("telegram_error") + err.Message;
             logger.Warn(errorMessage);
             result = new InlineQueryResultArticle("0", errorMessage, new InputTextMessageContent(expression));
         } finally {
-            Boolean skippedForNewerQuery = SkipForNewerQuery(nextQueryArrivedEvent, senderId, expression);
-            // A null result means the expression was not rendered (for example because the
-            // query became obsolete). Answering would send an invalid result, so skip it.
-            if (result is not null && !skippedForNewerQuery) {
-                await _bot.AnswerInlineQuery(queryId, results: [result], cacheTime: 0);
+            // A null result means the expression was not rendered (cancelled by a newer
+            // query or the bot is stopping). Answering would send an invalid result.
+            if (result is not null) {
+                await _bot.AnswerInlineQuery(
+                    queryId,
+                    results: [result],
+                    cacheTime: 0,
+                    cancellationToken: cancellationToken);
                 logger.Debug($"Answered to inline query from {senderId}, expression: {expression}");
             }
         }
-    }
-
-    public Boolean SkipForNewerQuery(ManualResetEventSlim nextQueryArrivedEvent, Int64 senderId, String expression) {
-        if (nextQueryArrivedEvent.IsSet) {
-            logger.Debug($"Skipped answering query from {senderId}, expression: {expression}; newer query arrived");
-            return true;
-        }
-
-        return false;
     }
 
     public InlineQueryResult GetWrongSyntaxResult(String query, String texError) {
@@ -117,7 +111,12 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
         };
     }
 
-    public async Task<InlineQueryResult> UploadImage(Stream image, String expression, String caption, Boolean codeInCaption) {
+    public async Task<InlineQueryResult> UploadImage(
+        Stream image,
+        String expression,
+        String caption,
+        Boolean codeInCaption,
+        CancellationToken cancellationToken = default) {
         Int32 attempts = 0;
         String? errorMessage = null;
 
@@ -129,7 +128,8 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
 
                 Message uploadedMessage = await _bot.SendPhoto(
                     chatId: _devnullChatId,
-                    photo: new InputFileStream(image));
+                    photo: new InputFileStream(image),
+                    cancellationToken: cancellationToken);
                 String latexPictureId = uploadedMessage.Photo![0].FileId;
                 logger.Debug($"Image successfully uploaded for {expression}");
 

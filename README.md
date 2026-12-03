@@ -38,13 +38,23 @@ resource files are not present.
 
 - `resources/settings.xml` - bot-wide defaults: `default_engine` (`xelatex`, `lualatex`
   or `pdflatex`; `xelatex` by default), `default_dpi`,
-  `show_code_in_caption_by_default` and `max_preamble_length`. These values are
+  `show_code_in_caption_by_default`, `max_preamble_length`,
+  `inline_query_debounce_ms` and `max_concurrent_compilations`. These values are
   server-side only; users cannot change them through the bot.
 - `resources/users.xml` - one `<user id="...">` element per Telegram user, containing the
   custom preamble, DPI, caption preference and engine override. Values that are absent
   fall back to `settings.xml`. Users can switch engines with
   `/setengine <xelatex|lualatex|pdflatex>` or reset the override with
   `/setengine default`.
+
+## Request handling
+
+- Inline queries are debounced per user (`inline_query_debounce_ms`, 400 ms by default)
+  and only the newest query is compiled. A pending or running compilation for the same
+  user is cancelled when a newer query arrives.
+- Direct messages are queued per user and processed in order.
+- At most `max_concurrent_compilations` TeX processes run at once; `0` means one per CPU
+  core.
 
 ## Test
 

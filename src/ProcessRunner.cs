@@ -41,7 +41,8 @@ public interface IProcessRunner {
         IReadOnlyList<String> arguments,
         IReadOnlyDictionary<String, String?>? environment = null,
         TimeSpan? timeout = null,
-        Boolean closeStandardInput = false);
+        Boolean closeStandardInput = false,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -54,7 +55,8 @@ public sealed class ProcessRunner : IProcessRunner {
         IReadOnlyList<String> arguments,
         IReadOnlyDictionary<String, String?>? environment = null,
         TimeSpan? timeout = null,
-        Boolean closeStandardInput = false) {
+        Boolean closeStandardInput = false,
+        CancellationToken cancellationToken = default) {
         ProcessStartInfo startInfo = new(fileName) {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -83,6 +85,16 @@ public sealed class ProcessRunner : IProcessRunner {
             process.StandardInput.Close();
         }
 
+        using CancellationTokenRegistration cancellationRegistration = cancellationToken.Register(() => {
+            try {
+                if (!process.HasExited) {
+                    process.Kill(entireProcessTree: true);
+                }
+            } catch (Exception) {
+                // The process already exited or cannot be killed; cancellation is best effort.
+            }
+        });
+
         Task<String> standardOutput = process.StandardOutput.ReadToEndAsync();
         Task<String> standardError = process.StandardError.ReadToEndAsync();
 
@@ -101,6 +113,10 @@ public sealed class ProcessRunner : IProcessRunner {
 
         process.WaitForExit();
         Task.WaitAll(standardOutput, standardError);
+
+        if (cancellationToken.IsCancellationRequested) {
+            throw new OperationCanceledException(cancellationToken);
+        }
 
         // Python merged stderr into stdout; concatenating both streams reproduces the
         // information that the callers consume (Ghostscript writes the bbox to stderr).

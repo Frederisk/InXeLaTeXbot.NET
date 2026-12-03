@@ -18,6 +18,8 @@ public sealed class SettingsProviderTest : IDisposable {
         Assert.Equal(BotSettings.DefaultDpiValue, settings.DefaultDpi);
         Assert.Equal(BotSettings.DefaultShowCodeInCaption, settings.ShowCodeInCaptionByDefault);
         Assert.Equal(BotSettings.DefaultMaxPreambleLength, settings.MaxPreambleLength);
+        Assert.Equal(BotSettings.DefaultInlineQueryDebounceMilliseconds, settings.InlineQueryDebounceMilliseconds);
+        Assert.Equal(BotSettings.DefaultMaxConcurrentCompilations, settings.MaxConcurrentCompilations);
     }
 
     [Fact]
@@ -31,6 +33,8 @@ public sealed class SettingsProviderTest : IDisposable {
               <default_dpi>600</default_dpi>
               <show_code_in_caption_by_default>true</show_code_in_caption_by_default>
               <max_preamble_length>5000</max_preamble_length>
+              <inline_query_debounce_ms>250</inline_query_debounce_ms>
+              <max_concurrent_compilations>2</max_concurrent_compilations>
             </settings>
             """);
 
@@ -40,6 +44,8 @@ public sealed class SettingsProviderTest : IDisposable {
         Assert.Equal(600, settings.DefaultDpi);
         Assert.True(settings.ShowCodeInCaptionByDefault);
         Assert.Equal(5000, settings.MaxPreambleLength);
+        Assert.Equal(250, settings.InlineQueryDebounceMilliseconds);
+        Assert.Equal(2, settings.MaxConcurrentCompilations);
     }
 
     [Fact]
@@ -63,6 +69,8 @@ public sealed class SettingsProviderTest : IDisposable {
               <default_dpi>-5</default_dpi>
               <show_code_in_caption_by_default>maybe</show_code_in_caption_by_default>
               <max_preamble_length>0</max_preamble_length>
+              <inline_query_debounce_ms>-1</inline_query_debounce_ms>
+              <max_concurrent_compilations>-1</max_concurrent_compilations>
             </settings>
             """);
 
@@ -72,6 +80,8 @@ public sealed class SettingsProviderTest : IDisposable {
         Assert.Equal(BotSettings.DefaultDpiValue, settings.DefaultDpi);
         Assert.Equal(BotSettings.DefaultShowCodeInCaption, settings.ShowCodeInCaptionByDefault);
         Assert.Equal(BotSettings.DefaultMaxPreambleLength, settings.MaxPreambleLength);
+        Assert.Equal(BotSettings.DefaultInlineQueryDebounceMilliseconds, settings.InlineQueryDebounceMilliseconds);
+        Assert.Equal(BotSettings.DefaultMaxConcurrentCompilations, settings.MaxConcurrentCompilations);
     }
 
     [Fact]

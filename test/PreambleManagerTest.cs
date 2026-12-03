@@ -69,15 +69,15 @@ public sealed class PreambleManagerTest : IDisposable {
         _processRunner.Verify(
             runner => runner.Run(
                 commandName,
-                It.Is<IReadOnlyList<String>>(arguments => arguments.SequenceEqual(new[]
-                {
-                    "-interaction=nonstopmode",
-                    noOutputArgument,
-                    "-halt-on-error",
-                    "-output-directory",
-                    "./build",
-                    "./build/validate_preamble.tex",
-                })),
+                It.Is<IReadOnlyList<String>>(arguments =>
+                    arguments.Count == 6
+                    && arguments[0] == "-interaction=nonstopmode"
+                    && arguments[1] == noOutputArgument
+                    && arguments[2] == "-halt-on-error"
+                    && arguments[3] == "-output-directory"
+                    && arguments[4] == "./build"
+                    && arguments[5].StartsWith("./build/validate_preamble_", StringComparison.Ordinal)
+                    && arguments[5].EndsWith(".tex", StringComparison.Ordinal)),
                 null,
                 TimeSpan.FromSeconds(PreambleManager.PREAMBLE_VALIDATION_TIMEOUT),
                 true),
@@ -127,8 +127,14 @@ public sealed class PreambleManagerTest : IDisposable {
                 It.IsAny<IReadOnlyDictionary<String, String?>?>(),
                 It.IsAny<TimeSpan?>(),
                 It.IsAny<Boolean>()))
+            .Callback<String, IReadOnlyList<String>, IReadOnlyDictionary<String, String?>?, TimeSpan?, Boolean, CancellationToken>(
+                (_, arguments, _, _, _, _) => {
+                    String texPath = arguments[^1];
+                    File.WriteAllText(
+                        Path.ChangeExtension(texPath, ".log"),
+                        "! Missing something\nnext line\n");
+                })
             .Throws(new CalledProcessException(1, String.Empty));
-        File.WriteAllText("./build/validate_preamble.log", "! Missing something\nnext line\n");
 
         (Boolean valid, String message) = _sut.ValidatePreamble(_sut.GetDefaultPreamble(), TeXEngine.XeLaTeX);
 
@@ -145,8 +151,14 @@ public sealed class PreambleManagerTest : IDisposable {
                 It.IsAny<IReadOnlyDictionary<String, String?>?>(),
                 It.IsAny<TimeSpan?>(),
                 It.IsAny<Boolean>()))
+            .Callback<String, IReadOnlyList<String>, IReadOnlyDictionary<String, String?>?, TimeSpan?, Boolean, CancellationToken>(
+                (_, arguments, _, _, _, _) => {
+                    String texPath = arguments[^1];
+                    File.WriteAllText(
+                        Path.ChangeExtension(texPath, ".log"),
+                        "No LaTeX error marker here\n");
+                })
             .Throws(new CalledProcessException(1, String.Empty));
-        File.WriteAllText("./build/validate_preamble.log", "No LaTeX error marker here\n");
 
         (Boolean valid, String message) = _sut.ValidatePreamble(_sut.GetDefaultPreamble(), TeXEngine.XeLaTeX);
 

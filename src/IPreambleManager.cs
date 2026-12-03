@@ -9,5 +9,8 @@ public interface IPreambleManager {
 
     String? GetError(IReadOnlyList<String> log);
 
-    (Boolean Valid, String ErrorMessage) ValidatePreamble(String preamble, TeXEngine engine);
+    (Boolean Valid, String ErrorMessage) ValidatePreamble(
+        String preamble,
+        TeXEngine engine,
+        CancellationToken cancellationToken = default);
 }

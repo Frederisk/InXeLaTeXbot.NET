@@ -54,6 +54,8 @@ public sealed class SettingsProvider : ISettingsProvider {
         Boolean? showCodeInCaption = TryParseBoolean(
             root.Element("show_code_in_caption_by_default")?.Value);
         Int64? maxPreambleLength = TryParseInt64(root.Element("max_preamble_length")?.Value);
+        Int64? inlineQueryDebounce = TryParseInt64(root.Element("inline_query_debounce_ms")?.Value);
+        Int64? maxConcurrentCompilations = TryParseInt64(root.Element("max_concurrent_compilations")?.Value);
 
         return new BotSettings {
             DefaultEngine = TeXEngineExtensions.TryParse(engine, out TeXEngine parsedEngine)
@@ -64,6 +66,12 @@ public sealed class SettingsProvider : ISettingsProvider {
             MaxPreambleLength = maxPreambleLength is > 0
                 ? maxPreambleLength.Value
                 : BotSettings.DefaultMaxPreambleLength,
+            InlineQueryDebounceMilliseconds = inlineQueryDebounce is >= 0
+                ? inlineQueryDebounce.Value
+                : BotSettings.DefaultInlineQueryDebounceMilliseconds,
+            MaxConcurrentCompilations = maxConcurrentCompilations is >= 0 and <= Int32.MaxValue
+                ? (Int32)maxConcurrentCompilations.Value
+                : BotSettings.DefaultMaxConcurrentCompilations,
         };
     }
 
@@ -77,7 +85,9 @@ public sealed class SettingsProvider : ISettingsProvider {
                 new XElement(
                     "show_code_in_caption_by_default",
                     settings.ShowCodeInCaptionByDefault ? "true" : "false"),
-                new XElement("max_preamble_length", settings.MaxPreambleLength)));
+                new XElement("max_preamble_length", settings.MaxPreambleLength),
+                new XElement("inline_query_debounce_ms", settings.InlineQueryDebounceMilliseconds),
+                new XElement("max_concurrent_compilations", settings.MaxConcurrentCompilations)));
     }
 
     private static Int64? TryParseInt64(String? value) {

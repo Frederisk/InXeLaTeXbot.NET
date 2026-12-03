@@ -23,6 +23,8 @@ public sealed class InXeLaTeXbot {
     private readonly IPreambleManager _preambleManager;
     private readonly IInlineQueryResponseDispatcher _inlineQueryResponseDispatcher;
     private readonly IMessageQueryResponseDispatcher _messageQueryResponseDispatcher;
+    private readonly UserRequestQueue _inlineRequestQueue;
+    private readonly UserRequestQueue _messageRequestQueue;
     private readonly List<Func<Update, CancellationToken, Task<Update?>>> _messageFilters = new();
     private readonly HashSet<Int64> _usersRequestedCustomPreambleRegistration = new();
     private readonly SemaphoreSlim _executor = new(32, 32);
@@ -46,6 +48,19 @@ public sealed class InXeLaTeXbot {
         _resourceManager = resourceManager ?? new ResourceManager();
         IUserDataStore resolvedUserDataStore = userDataStore ?? new UserDataStore();
         ISettingsProvider resolvedSettingsProvider = settingsProvider ?? new SettingsProvider();
+        BotSettings settings = resolvedSettingsProvider.Current;
+        Int32 maxConcurrency = settings.MaxConcurrentCompilations > 0
+            ? settings.MaxConcurrentCompilations
+            : Math.Max(1, Environment.ProcessorCount);
+        SemaphoreSlim conversionSlots = new(maxConcurrency, maxConcurrency);
+        _inlineRequestQueue = new UserRequestQueue(
+            TimeSpan.FromMilliseconds(Math.Max(0, settings.InlineQueryDebounceMilliseconds)),
+            conversionSlots,
+            latestOnly: true);
+        _messageRequestQueue = new UserRequestQueue(
+            TimeSpan.Zero,
+            conversionSlots,
+            latestOnly: false);
         _userOptionsManager = userOptionsManager ?? new UserOptionsManager(resolvedUserDataStore, resolvedSettingsProvider);
         _usersManager = usersManager ?? new UsersManager(resolvedUserDataStore);
         _preambleManager = preambleManager ?? new PreambleManager(
@@ -59,9 +74,14 @@ public sealed class InXeLaTeXbot {
                                              resolvedTexConverter,
                                              _resourceManager,
                                              _userOptionsManager,
-                                             devnullChatId);
+                                             devnullChatId,
+                                             _inlineRequestQueue);
         _messageQueryResponseDispatcher = messageQueryResponseDispatcher
-                                          ?? new MessageQueryResponseDispatcher(bot, resolvedTexConverter, _resourceManager);
+                                          ?? new MessageQueryResponseDispatcher(
+                                              bot,
+                                              resolvedTexConverter,
+                                              _resourceManager,
+                                              _messageRequestQueue);
 
         _messageFilters.Add(FilterPreamble);
         _messageFilters.Add(FilterExpression);
@@ -112,6 +132,8 @@ public sealed class InXeLaTeXbot {
     }
 
     public void Stop() {
+        _inlineRequestQueue.CancelAll();
+        _messageRequestQueue.CancelAll();
         _cancellationTokenSource.Cancel();
     }
 
@@ -156,7 +178,7 @@ public sealed class InXeLaTeXbot {
         }
 
         if (update.Type == UpdateType.InlineQuery && update.InlineQuery is not null) {
-            OnInlineQuery(update);
+            OnInlineQuery(update, cancellationToken);
         }
     }
 
@@ -275,7 +297,10 @@ public sealed class InXeLaTeXbot {
             _resourceManager.GetString("checking_preamble"),
             cancellationToken: cancellationToken);
         TeXEngine engine = _userOptionsManager.GetEngineOption(senderId);
-        (Boolean valid, String preambleErrorMessage) = _preambleManager.ValidatePreamble(preamble, engine);
+        (Boolean valid, String preambleErrorMessage) = _preambleManager.ValidatePreamble(
+            preamble,
+            engine,
+            cancellationToken);
         if (valid) {
             logger.Debug($"Registering preamble for user {senderId}");
             _preambleManager.PutPreambleToDatabase(senderId, preamble);
@@ -292,12 +317,12 @@ public sealed class InXeLaTeXbot {
     public Task<Update?> FilterExpression(Update update, CancellationToken cancellationToken = default) {
         // Always consumes, last filter
         logger.Debug("Filtered expression text message");
-        OnExpressionArrived(update);
+        OnExpressionArrived(update, cancellationToken);
         return Task.FromResult<Update?>(null);
     }
 
-    public void OnExpressionArrived(Update update) {
-        _messageQueryResponseDispatcher.DispatchMessageQueryResponse(update.Message!);
+    public void OnExpressionArrived(Update update, CancellationToken cancellationToken = default) {
+        _messageQueryResponseDispatcher.DispatchMessageQueryResponse(update.Message!, cancellationToken);
     }
 
     public void OnSetCodeInCaptionOn(Update update) {
@@ -371,14 +396,14 @@ public sealed class InXeLaTeXbot {
             cancellationToken: cancellationToken);
     }
 
-    public void OnInlineQuery(Update update) {
+    public void OnInlineQuery(Update update, CancellationToken cancellationToken = default) {
         InlineQuery inlineQuery = update.InlineQuery!;
         if (String.IsNullOrEmpty(inlineQuery.Query)) {
             return;
         }
 
         inlineQuery.Query = WebUtility.HtmlDecode(inlineQuery.Query).Replace("<br/>", "\n");
-        _inlineQueryResponseDispatcher.DispatchInlineQueryResponse(inlineQuery);
+        _inlineQueryResponseDispatcher.DispatchInlineQueryResponse(inlineQuery, cancellationToken);
     }
 
     public async Task BroadcastHTMLMessage(
