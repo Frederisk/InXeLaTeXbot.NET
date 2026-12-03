@@ -68,12 +68,14 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
                 senderId,
                 queryId + "_" + senderId,
                 cancellationToken: cancellationToken);
-            result = await UploadImage(
-                expressionPngFileStream,
-                expression,
-                caption,
-                _userOptionsManager.GetCodeInCaptionOption(senderId),
-                cancellationToken);
+            using (expressionPngFileStream) {
+                result = await UploadImage(
+                    expressionPngFileStream,
+                    expression,
+                    caption,
+                    _userOptionsManager.GetCodeInCaptionOption(senderId),
+                    cancellationToken);
+            }
         } catch (ValueException err) {
             result = GetWrongSyntaxResult(expression, err.Message);
         } catch (OperationCanceledException) {

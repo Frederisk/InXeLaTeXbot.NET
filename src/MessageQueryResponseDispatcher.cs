@@ -54,14 +54,17 @@ public sealed class MessageQueryResponseDispatcher : IMessageQueryResponseDispat
                 messageId.ToString() + senderId.ToString(),
                 returnPdf: true,
                 cancellationToken: cancellationToken);
-            await _bot.SendDocument(
-                chatId: chatId,
-                document: new InputFileStream(pdfStream!, "expression.pdf"),
-                cancellationToken: cancellationToken);
-            await _bot.SendPhoto(
-                chatId: chatId,
-                photo: new InputFileStream(imageStream),
-                cancellationToken: cancellationToken);
+            using (imageStream)
+            using (pdfStream) {
+                await _bot.SendDocument(
+                    chatId: chatId,
+                    document: new InputFileStream(pdfStream!, "expression.pdf"),
+                    cancellationToken: cancellationToken);
+                await _bot.SendPhoto(
+                    chatId: chatId,
+                    photo: new InputFileStream(imageStream),
+                    cancellationToken: cancellationToken);
+            }
         } catch (ValueException err) {
             errorMessage = GetWrongSyntaxResult(expression, err.Message);
         } catch (OperationCanceledException) {

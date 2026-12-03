@@ -154,4 +154,29 @@ public sealed class InlineQueryResponseDispatcherTest {
         testCaption = _sut.GenerateCaption(115, testExpression);
         Assert.Equal(correctCaption, testCaption);
     }
+
+    [Fact]
+    public async Task TestRespondToInlineQueryDisposesImageStream() {
+        _bot.ResponseFactory = _ => new Message { Photo = [new PhotoSize { FileId = "photo_id" }] };
+        TrackingMemoryStream imageStream = new();
+        _texConverter
+            .Setup(converter => converter.ConvertExpression(
+                It.IsAny<String>(),
+                It.IsAny<Int64>(),
+                It.IsAny<String>(),
+                It.IsAny<Boolean>()))
+            .Returns((imageStream, (MemoryStream?)null));
+        _userOptionsManager
+            .Setup(manager => manager.GetCodeInCaptionOption(It.IsAny<Int64>()))
+            .Returns(false);
+        InlineQuery inlineQuery = new() {
+            Query = "$x^2$",
+            From = new User { Id = 1153 },
+            Id = "id",
+        };
+
+        await _sut.RespondToInlineQuery(inlineQuery);
+
+        Assert.True(imageStream.Disposed);
+    }
 }

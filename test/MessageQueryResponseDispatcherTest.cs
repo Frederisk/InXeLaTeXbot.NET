@@ -38,4 +38,29 @@ public sealed class MessageQueryResponseDispatcherTest {
         Assert.Equal(message.Chat.Id, photoRequest!.ChatId!.Identifier);
         Assert.Single(_bot.FindRequests<SendDocumentRequest>());
     }
+
+    [Fact]
+    public async Task TestRespondToMessageQueryDisposesStreams() {
+        Message message = new() {
+            Id = 111,
+            From = new User { Id = 115 },
+            Chat = new Chat { Id = 115 },
+            Text = "$x^2$",
+        };
+        TrackingMemoryStream imageStream = new();
+        TrackingMemoryStream pdfStream = new();
+
+        _texConverter
+            .Setup(converter => converter.ConvertExpression(
+                It.IsAny<String>(),
+                It.IsAny<Int64>(),
+                It.IsAny<String>(),
+                It.IsAny<Boolean>()))
+            .Returns((imageStream, pdfStream));
+
+        await _sut.RespondToMessageQuery(message);
+
+        Assert.True(imageStream.Disposed);
+        Assert.True(pdfStream.Disposed);
+    }
 }

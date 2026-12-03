@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 
 namespace InXeLaTeXbot;
 
@@ -118,17 +119,8 @@ public sealed class TeXConverter : ITeXConverter {
 
         Int64[] bounds;
         try {
-            Int32 colon = bbox.IndexOf(':');
-            Int32 newline = bbox.IndexOf('\n');
-            if (colon < 0 || newline < 0 || newline - colon - 2 < 0) {
-                throw new FormatException();
-            }
-
-            bounds = bbox.Substring(colon + 2, newline - colon - 2)
-                .Split(' ')
-                .Select(value => Int64.Parse(value))
-                .ToArray();
-        } catch (Exception err) when (err is FormatException or OverflowException) {
+            bounds = ParseBoundingBox(bbox);
+        } catch (FormatException) {
             throw new ValueException("Could not parse bounding box! Empty expression?");
         }
 
@@ -182,6 +174,29 @@ public sealed class TeXConverter : ITeXConverter {
         return "Unknown TeX compilation error";
     }
 
+    private static Int64[] ParseBoundingBox(String output) {
+        Int32 colon = output.IndexOf(':');
+        Int32 newline = output.IndexOf('\n');
+        if (colon < 0 || newline <= colon) {
+            throw new FormatException("Bounding box output has no value line.");
+        }
+
+        String[] parts = output.Substring(colon + 1, newline - colon - 1)
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 4) {
+            throw new FormatException("Bounding box has fewer than four values.");
+        }
+
+        Int64[] bounds = new Int64[4];
+        for (Int32 index = 0; index < bounds.Length; index++) {
+            if (!Int64.TryParse(parts[index], NumberStyles.Integer, CultureInfo.InvariantCulture, out bounds[index])) {
+                throw new FormatException($"Bounding box value \"{parts[index]}\" is not an integer.");
+            }
+        }
+
+        return bounds;
+    }
+
     public void CompileDocument(
         String fileName,
         TeXEngine engine,
@@ -232,34 +247,43 @@ public sealed class TeXConverter : ITeXConverter {
 
     public void CropPdf(String sessionId, CancellationToken cancellationToken = default) {
         String pdfFile = $"build/expression_file_{sessionId}.pdf";
-        String bbox = _processRunner.Run(
-            "gs",
-            new[] { "-dSAFER", "-q", "-dBATCH", "-dNOPAUSE", "-sDEVICE=bbox", pdfFile },
-            SAFE_ENV,
-            cancellationToken: cancellationToken);
+        String bbox;
+        try {
+            bbox = _processRunner.Run(
+                "gs",
+                new[] { "-dSAFER", "-q", "-dBATCH", "-dNOPAUSE", "-sDEVICE=bbox", pdfFile },
+                SAFE_ENV,
+                cancellationToken: cancellationToken);
+        } catch (CalledProcessException) {
+            throw new ValueException("Could not extract the bounding box of the generated PDF.");
+        }
 
-        Int32 colon = bbox.IndexOf(':');
-        Int32 newline = bbox.IndexOf('\n');
-        Int64[] bounds = bbox.Substring(colon + 2, newline - colon - 2)
-            .Split(' ')
-            .Select(value => Int64.Parse(value))
-            .ToArray();
+        Int64[] bounds;
+        try {
+            bounds = ParseBoundingBox(bbox);
+        } catch (FormatException) {
+            throw new ValueException("Could not parse bounding box! Empty expression?");
+        }
 
-        _processRunner.Run(
-            "gs",
-            new[]
-            {
-                "-dSAFER",
-                "-o",
-                $"build/expression_file_cropped_{sessionId}.pdf",
-                "-sDEVICE=pdfwrite",
-                "-c",
-                $"[/CropBox [{bounds[0]} {bounds[1]} {bounds[2]} {bounds[3]}] /PAGES pdfmark",
-                "-f",
-                pdfFile,
-            },
-            SAFE_ENV,
-            cancellationToken: cancellationToken);
+        try {
+            _processRunner.Run(
+                "gs",
+                new[]
+                {
+                    "-dSAFER",
+                    "-o",
+                    $"build/expression_file_cropped_{sessionId}.pdf",
+                    "-sDEVICE=pdfwrite",
+                    "-c",
+                    $"[/CropBox [{bounds[0]} {bounds[1]} {bounds[2]} {bounds[3]}] /PAGES pdfmark",
+                    "-f",
+                    pdfFile,
+                },
+                SAFE_ENV,
+                cancellationToken: cancellationToken);
+        } catch (CalledProcessException) {
+            throw new ValueException("Could not crop the generated PDF.");
+        }
     }
 
     public void ConvertPdfToPng(

@@ -1,0 +1,10 @@
+namespace InXeLaTeXbot.Tests;
+
+internal sealed class TrackingMemoryStream : MemoryStream {
+    public Boolean Disposed { get; private set; }
+
+    protected override void Dispose(Boolean disposing) {
+        Disposed = true;
+        base.Dispose(disposing);
+    }
+}
