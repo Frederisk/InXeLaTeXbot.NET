@@ -2,21 +2,27 @@
 
 <#
 .SYNOPSIS
-Converts the legacy JSON databases under pkl/ into resources/users.xml.
+Converts a legacy JSON database export into resources/users.xml.
 
 .DESCRIPTION
-Merges pkl/users.json (known users), pkl/options.json (DPI and caption preference) and
-pkl/preambles.json (custom preambles) into the unified XML store used by the bot.
-The output leaves the engine unset so that resources/settings.xml applies.
+Merges users.json (known users), options.json (DPI and caption preference) and
+preambles.json (custom preambles) from the given directory into the unified XML store
+used by the bot. The output leaves the engine unset so that resources/settings.xml applies.
 #>
 [CmdletBinding()]
 param(
-    [String]$PklDirectory = [IO.Path]::Combine($PSScriptRoot, '..', 'pkl'),
+    [Parameter(Mandatory)]
+    [String]$InputDirectory,
+
     [String]$OutputPath = [IO.Path]::Combine($PSScriptRoot, '..', 'resources', 'users.xml')
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+if (-not (Test-Path -LiteralPath $InputDirectory -PathType Container)) {
+    throw "Input directory not found: $InputDirectory"
+}
 
 function Read-JsonDatabase {
     param([Parameter(Mandatory)][String]$Path)
@@ -33,9 +39,9 @@ function Read-JsonDatabase {
     return ($json | ConvertFrom-Json -AsHashtable)
 }
 
-$users = Read-JsonDatabase -Path ([IO.Path]::Combine($PklDirectory, 'users.json'))
-$options = Read-JsonDatabase -Path ([IO.Path]::Combine($PklDirectory, 'options.json'))
-$preambles = Read-JsonDatabase -Path ([IO.Path]::Combine($PklDirectory, 'preambles.json'))
+$users = Read-JsonDatabase -Path ([IO.Path]::Combine($InputDirectory, 'users.json'))
+$options = Read-JsonDatabase -Path ([IO.Path]::Combine($InputDirectory, 'options.json'))
+$preambles = Read-JsonDatabase -Path ([IO.Path]::Combine($InputDirectory, 'preambles.json'))
 
 $records = [System.Collections.Generic.SortedDictionary[Int64, Object]]::new()
 

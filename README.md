@@ -8,7 +8,6 @@ InXeLaTeXbot-dotnet/
   src/                     # console app (Telegram bot)
   test/                    # xUnit tests (ported from test/*.py)
   resources/               # static resources + XML user database and bot settings
-  pkl/                     # converted JSON copies of the legacy pickle databases
   tools/                   # pwsh scripts (legacy JSON to XML conversion)
 ```
 
@@ -55,14 +54,12 @@ Python suite.
 
 ## Converting the legacy databases
 
-The bot does not read the legacy JSON databases at runtime. To build the unified
-`resources/users.xml` from the JSON files under `pkl/`:
+The bot only reads `resources/users.xml`. To convert an existing JSON export that contains
+`users.json`, `options.json` and `preambles.json`:
 
 ```sh
-pwsh tools/convert_pkl_to_xml.ps1
+pwsh tools/convert_legacy_json_to_xml.ps1 -InputDirectory <path-to-json-directory>
 ```
 
-The script merges `pkl/users.json`, `pkl/options.json` and `pkl/preambles.json` into
-`resources/users.xml` and leaves `engine` unset so that `settings.xml` applies. The
-resulting file and the `pkl/*.json` inputs are git-ignored because they contain Telegram
-user data.
+The script merges the three files into `resources/users.xml` and leaves `engine` unset so
+that `settings.xml` applies. The output contains Telegram user data and is git-ignored.

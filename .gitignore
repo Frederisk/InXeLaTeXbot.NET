@@ -4,9 +4,8 @@ build/
 log/
 .env
 
-# Runtime databases (contain Telegram user data). users.xml replaces the legacy JSON
-# files, which are only kept as input for tools/convert_pkl_to_xml.ps1.
-pkl/*.json
+# Runtime databases (contain Telegram user data). The legacy JSON files are only kept
+# as input for tools/convert_legacy_json_to_xml.ps1.
 resources/options.json
 resources/preambles.json
 resources/users.json
