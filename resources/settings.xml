@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<settings>
+  <default_engine>xelatex</default_engine>
+  <default_dpi>300</default_dpi>
+  <show_code_in_caption_by_default>false</show_code_in_caption_by_default>
+</settings>

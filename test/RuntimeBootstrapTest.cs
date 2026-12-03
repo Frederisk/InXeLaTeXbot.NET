@@ -14,10 +14,26 @@ public sealed class RuntimeBootstrapTest : IDisposable {
         Assert.True(Directory.Exists(Path.Combine(_rootDirectory, "resources")));
         Assert.True(Directory.Exists(Path.Combine(_rootDirectory, "build")));
         Assert.True(Directory.Exists(Path.Combine(_rootDirectory, "log")));
+        Assert.True(File.Exists(Path.Combine(_rootDirectory, "resources", RuntimeBootstrap.SettingsFileName)));
         foreach (String fileName in RuntimeBootstrap.ResourceDatabaseFiles) {
             String path = Path.Combine(_rootDirectory, "resources", fileName);
             Assert.True(File.Exists(path));
             Assert.Equal("{}", File.ReadAllText(path));
+        }
+    }
+
+    [Fact]
+    public void TestEnsureInitializedDoesNotSeedLegacyFilesAfterMigration() {
+        String resourcesDirectory = Path.Combine(_rootDirectory, "resources");
+        Directory.CreateDirectory(resourcesDirectory);
+        File.WriteAllText(
+            Path.Combine(resourcesDirectory, LegacyUserDataMigrator.UsersXmlFileName),
+            "<users />");
+
+        RuntimeBootstrap.EnsureInitialized(_rootDirectory);
+
+        foreach (String fileName in RuntimeBootstrap.ResourceDatabaseFiles) {
+            Assert.False(File.Exists(Path.Combine(resourcesDirectory, fileName)));
         }
     }
 

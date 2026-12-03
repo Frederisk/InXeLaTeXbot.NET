@@ -6,9 +6,13 @@ namespace InXeLaTeXbot;
 /// bot multiple times is safe.
 /// </summary>
 public static class RuntimeBootstrap {
+    public const String SettingsFileName = "settings.xml";
+
     /// <summary>
     /// Files that only contain data written by the bot. They are git-ignored and are
-    /// created with an empty JSON object when they are missing.
+    /// created with an empty JSON object when they are missing. They are only seeded while
+    /// the unified <c>users.xml</c> database does not exist, because the legacy files are
+    /// imported once by <see cref="LegacyUserDataMigrator"/>.
     /// </summary>
     public static readonly IReadOnlyList<String> ResourceDatabaseFiles = new[] {
         "options.json",
@@ -40,12 +44,17 @@ public static class RuntimeBootstrap {
             Directory.CreateDirectory(Path.Combine(rootDirectory, directory));
         }
 
-        foreach (String fileName in ResourceDatabaseFiles) {
-            String path = Path.Combine(rootDirectory, "resources", fileName);
-            if (!File.Exists(path)) {
-                File.WriteAllText(path, "{}");
+        String usersXmlPath = Path.Combine(rootDirectory, "resources", LegacyUserDataMigrator.UsersXmlFileName);
+        if (!File.Exists(usersXmlPath)) {
+            foreach (String fileName in ResourceDatabaseFiles) {
+                String path = Path.Combine(rootDirectory, "resources", fileName);
+                if (!File.Exists(path)) {
+                    File.WriteAllText(path, "{}");
+                }
             }
         }
+
+        SettingsProvider.EnsureSettingsFile(Path.Combine(rootDirectory, "resources", SettingsFileName));
     }
 
     public static IReadOnlyList<String> FindMissingResourceFiles(String rootDirectory = ".") {

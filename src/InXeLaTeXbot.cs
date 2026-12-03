@@ -37,14 +37,17 @@ public sealed class InXeLaTeXbot {
         IPreambleManager? preambleManager = null,
         ILatexConverter? latexConverter = null,
         IInlineQueryResponseDispatcher? inlineQueryResponseDispatcher = null,
-        IMessageQueryResponseDispatcher? messageQueryResponseDispatcher = null) {
+        IMessageQueryResponseDispatcher? messageQueryResponseDispatcher = null,
+        IUserDataStore? userDataStore = null,
+        ISettingsProvider? settingsProvider = null) {
         Directory.CreateDirectory("build");
 
         _bot = bot;
         _resourceManager = resourceManager ?? new ResourceManager();
-        _userOptionsManager = userOptionsManager ?? new UserOptionsManager();
-        _usersManager = usersManager ?? new UsersManager();
-        _preambleManager = preambleManager ?? new PreambleManager(_resourceManager);
+        IUserDataStore resolvedUserDataStore = userDataStore ?? new UserDataStore();
+        _userOptionsManager = userOptionsManager ?? new UserOptionsManager(resolvedUserDataStore, settingsProvider);
+        _usersManager = usersManager ?? new UsersManager(resolvedUserDataStore);
+        _preambleManager = preambleManager ?? new PreambleManager(_resourceManager, resolvedUserDataStore);
         ILatexConverter latexConverter1 = latexConverter ?? new LatexConverter(_preambleManager, _userOptionsManager);
         _inlineQueryResponseDispatcher = inlineQueryResponseDispatcher
                                          ?? new InlineQueryResponseDispatcher(
@@ -153,8 +156,8 @@ public sealed class InXeLaTeXbot {
     public async Task OnStart(Update update, CancellationToken cancellationToken = default) {
         Message message = update.Message!;
         Int64 senderId = message.From!.Id;
-        if (!_usersManager.GetKnownUsers().Contains(senderId)) {
-            _usersManager.SetUser(senderId, new Dictionary<String, Object?>());
+        if (!_usersManager.IsKnownUser(senderId)) {
+            _usersManager.AddUser(senderId);
             logger.Debug("Added a new user to database");
         }
 

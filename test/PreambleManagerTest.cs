@@ -2,13 +2,23 @@ using Moq;
 
 namespace InXeLaTeXbot.Tests;
 
-public sealed class PreambleManagerTest {
+public sealed class PreambleManagerTest : IDisposable {
     private readonly ResourceManager _resourceManager = new();
     private readonly Mock<IProcessRunner> _processRunner = new();
+    private readonly String _userDataFile;
     private readonly PreambleManager _sut;
 
     public PreambleManagerTest() {
-        _sut = new PreambleManager(_resourceManager, "./resources/preambles.json", _processRunner.Object);
+        _userDataFile = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".xml");
+        _sut = new PreambleManager(_resourceManager, new UserDataStore(_userDataFile), _processRunner.Object);
+    }
+
+    [Fact]
+    public void TestPreambleStorage() {
+        _sut.PutPreambleToDatabase(115, "\\documentclass{article}");
+
+        Assert.Equal("\\documentclass{article}", _sut.GetPreambleFromDatabase(115));
+        Assert.Throws<KeyNotFoundException>(() => _sut.GetPreambleFromDatabase(116));
     }
 
     [Fact]
@@ -112,5 +122,11 @@ public sealed class PreambleManagerTest {
 
         Assert.False(valid);
         Assert.Equal(_resourceManager.GetString("preamble_invalid"), message);
+    }
+
+    public void Dispose() {
+        if (File.Exists(_userDataFile)) {
+            File.Delete(_userDataFile);
+        }
     }
 }

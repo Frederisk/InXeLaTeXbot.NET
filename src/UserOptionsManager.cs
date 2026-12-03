@@ -1,92 +1,54 @@
-using System.Text.Json;
-
 namespace InXeLaTeXbot;
 
 /// <summary>
-/// Stores per-user options. The Python implementation used a pickled dictionary; the C#
-/// port stores the same logical structure as JSON.
+/// Exposes per-user options on top of the unified user database. Values that the user has
+/// not set fall back to the bot-wide settings.
 /// </summary>
 public sealed class UserOptionsManager : IUserOptionsManager {
-    private readonly String _optionsFile;
-    private readonly Lock _lock = new();
+    private readonly IUserDataStore _userDataStore;
+    private readonly ISettingsProvider _settingsProvider;
 
-    public UserOptionsManager(String optionsFile = "./resources/options.json") {
-        _optionsFile = optionsFile;
+    public UserOptionsManager(IUserDataStore? userDataStore = null, ISettingsProvider? settingsProvider = null) {
+        _userDataStore = userDataStore ?? new UserDataStore();
+        _settingsProvider = settingsProvider ?? new SettingsProvider();
     }
 
     public Int64 GetDpiOption(Int64 userId) {
-        UserOptions userOptions;
-        try {
-            userOptions = GetUserOptions(userId);
-        } catch (KeyNotFoundException) {
-            userOptions = GetDefaultUserOptions();
-        }
-
-        return userOptions.Dpi ?? GetDefaultUserOptions().Dpi!.Value;
+        return GetUserOptions(userId).Dpi ?? _settingsProvider.Current.DefaultDpi;
     }
 
     public void SetDpiOption(Int64 userId, Int64 value) {
-        UserOptions userOptions;
-        try {
-            userOptions = GetUserOptions(userId);
-        } catch (KeyNotFoundException) {
-            userOptions = GetDefaultUserOptions();
-        }
-
-        userOptions.Dpi = value;
-        SetUserOptions(userId, userOptions);
+        _userDataStore.Update(userId, record => record.Dpi = value);
     }
 
     public Boolean GetCodeInCaptionOption(Int64 userId) {
-        UserOptions userOptions;
-        try {
-            userOptions = GetUserOptions(userId);
-        } catch (KeyNotFoundException) {
-            userOptions = GetDefaultUserOptions();
-        }
-
-        // Python raised KeyError when the key was absent; InvalidOperationException keeps that distinction.
-        return userOptions.ShowCodeInCaption!.Value;
+        return GetUserOptions(userId).ShowCodeInCaption ?? _settingsProvider.Current.ShowCodeInCaptionByDefault;
     }
 
     public void SetCodeInCaptionOption(Int64 userId, Boolean value) {
-        UserOptions userOptions;
-        try {
-            userOptions = GetUserOptions(userId);
-        } catch (KeyNotFoundException) {
-            userOptions = GetDefaultUserOptions();
-        }
-
-        userOptions.ShowCodeInCaption = value;
-        SetUserOptions(userId, userOptions);
+        _userDataStore.Update(userId, record => record.ShowCodeInCaption = value);
     }
 
     public UserOptions GetUserOptions(Int64 userId) {
-        lock (_lock) {
-            Dictionary<Int64, UserOptions> userOptions = ReadOptions();
-            return userOptions[userId];
-        }
+        UserRecord? record = _userDataStore.Find(userId);
+        return new UserOptions {
+            Dpi = record?.Dpi,
+            ShowCodeInCaption = record?.ShowCodeInCaption,
+        };
     }
 
     public void SetUserOptions(Int64 userId, UserOptions userOptions) {
-        lock (_lock) {
-            Dictionary<Int64, UserOptions> options = ReadOptions();
-            options[userId] = userOptions;
-            WriteOptions(options);
-        }
+        _userDataStore.Update(userId, record => {
+            record.Dpi = userOptions.Dpi;
+            record.ShowCodeInCaption = userOptions.ShowCodeInCaption;
+        });
     }
 
     public UserOptions GetDefaultUserOptions() {
-        return new UserOptions { ShowCodeInCaption = false, Dpi = 300 };
-    }
-
-    private Dictionary<Int64, UserOptions> ReadOptions() {
-        String json = File.ReadAllText(_optionsFile);
-        return JsonSerializer.Deserialize<Dictionary<Int64, UserOptions>>(json)
-               ?? new Dictionary<Int64, UserOptions>();
-    }
-
-    private void WriteOptions(Dictionary<Int64, UserOptions> options) {
-        File.WriteAllText(_optionsFile, JsonSerializer.Serialize(options));
+        BotSettings settings = _settingsProvider.Current;
+        return new UserOptions {
+            ShowCodeInCaption = settings.ShowCodeInCaptionByDefault,
+            Dpi = settings.DefaultDpi,
+        };
     }
 }

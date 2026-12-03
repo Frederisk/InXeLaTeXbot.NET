@@ -7,7 +7,7 @@ InXeLaTeXbot-dotnet/
   InXeLaTeXbot.slnx
   src/                     # console app (Telegram bot)
   test/                    # xUnit tests (ported from test/*.py)
-  resources/               # copies of the Python resources + JSON data stores
+  resources/               # static resources + XML user database and bot settings
   pkl/                     # converted JSON copies of the legacy pickle databases
   tools/                   # convert_pkl_to_json.py (pickle -> JSON)
 ```
@@ -31,9 +31,18 @@ The bot must be started from the repository root because all resource paths
 the Python project.
 
 No manual setup step is required. On startup the bot creates `resources/`, `build/` and
-`log/` when they are missing, seeds empty `options.json`, `preambles.json` and
-`users.json` databases, and fails with a clear message when `BOT_TOKEN`/`GROUP_ID` are
+`log/` when they are missing, writes `resources/settings.xml` with the default bot-wide
+settings, imports any legacy `users.json` / `options.json` / `preambles.json` databases
+into `resources/users.xml`, and fails with a clear message when `BOT_TOKEN`/`GROUP_ID` are
 missing or when the static resource files are not present.
+
+## Data files
+
+- `resources/settings.xml` - bot-wide defaults: `default_engine` (`xelatex` by default),
+  `default_dpi` and `show_code_in_caption_by_default`.
+- `resources/users.xml` - one `<user id="...">` element per Telegram user, containing the
+  custom preamble, DPI, caption preference and engine override. Values that are absent
+  fall back to `settings.xml`.
 
 ## Test
 
@@ -56,5 +65,9 @@ python InXeLaTeXbot-dotnet/tools/convert_pkl_to_json.py
 
 The script writes `pkl/*.json` and refreshes the runtime JSON files in `resources/`.
 The runtime databases and converted copies are git-ignored because they contain Telegram
-user data; the bot and the test bootstrap create empty `{}` files automatically when they
-are missing.
+user data.
+
+On startup the bot imports the three legacy JSON files into `resources/users.xml` and
+renames them to `*.json.migrated`. To re-import after running the conversion script again,
+delete `resources/users.xml` before starting the bot. When `users.xml` already exists,
+empty legacy JSON seeds are not recreated.
