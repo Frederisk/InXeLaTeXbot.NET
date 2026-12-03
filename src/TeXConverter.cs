@@ -101,13 +101,17 @@ public sealed class TeXConverter : ITeXConverter {
         _processRunner = processRunner ?? new ProcessRunner();
     }
 
-    public (Double Width, Double Height, Double TranslationX, Double TranslationY) ExtractBoundingBox(Int64 dpi, String pathToPdf) {
+    public (Double Width, Double Height, Double TranslationX, Double TranslationY) ExtractBoundingBox(
+        Int64 dpi,
+        String pathToPdf,
+        CancellationToken cancellationToken = default) {
         String bbox;
         try {
             bbox = _processRunner.Run(
                 "gs",
                 new[] { "-dSAFER", "-q", "-dBATCH", "-dNOPAUSE", "-sDEVICE=bbox", pathToPdf },
-                SAFE_ENV);
+                SAFE_ENV,
+                cancellationToken: cancellationToken);
         } catch (CalledProcessException) {
             throw new ValueException("Could not extract bounding box! Empty expression?");
         }
@@ -178,7 +182,11 @@ public sealed class TeXConverter : ITeXConverter {
         return "Unknown TeX compilation error";
     }
 
-    public void CompileDocument(String fileName, TeXEngine engine, Int64? userId = null) {
+    public void CompileDocument(
+        String fileName,
+        TeXEngine engine,
+        Int64? userId = null,
+        CancellationToken cancellationToken = default) {
         List<String> cmd = new() { engine.CommandName() };
 
         // Whitelist check (verbatim from the Python implementation).
@@ -202,7 +210,8 @@ public sealed class TeXConverter : ITeXConverter {
                 cmd[0],
                 cmd.Skip(1).ToArray(),
                 SAFE_ENV,
-                timeout: TimeSpan.FromSeconds(16));
+                timeout: TimeSpan.FromSeconds(16),
+                cancellationToken: cancellationToken);
         } catch (Win32Exception) {
             throw new ValueException($"{engine.DisplayName()} is not installed or could not be started.");
         } catch (CalledProcessException) {
@@ -221,12 +230,13 @@ public sealed class TeXConverter : ITeXConverter {
         }
     }
 
-    public void CropPdf(String sessionId) {
+    public void CropPdf(String sessionId, CancellationToken cancellationToken = default) {
         String pdfFile = $"build/expression_file_{sessionId}.pdf";
         String bbox = _processRunner.Run(
             "gs",
             new[] { "-dSAFER", "-q", "-dBATCH", "-dNOPAUSE", "-sDEVICE=bbox", pdfFile },
-            SAFE_ENV);
+            SAFE_ENV,
+            cancellationToken: cancellationToken);
 
         Int32 colon = bbox.IndexOf(':');
         Int32 newline = bbox.IndexOf('\n');
@@ -248,13 +258,15 @@ public sealed class TeXConverter : ITeXConverter {
                 "-f",
                 pdfFile,
             },
-            SAFE_ENV);
+            SAFE_ENV,
+            cancellationToken: cancellationToken);
     }
 
     public void ConvertPdfToPng(
         Int64 dpi,
         String sessionId,
-        (Double Width, Double Height, Double TranslationX, Double TranslationY) bbox) {
+        (Double Width, Double Height, Double TranslationX, Double TranslationY) bbox,
+        CancellationToken cancellationToken = default) {
         _processRunner.Run(
             "gs",
             new[]
@@ -271,14 +283,16 @@ public sealed class TeXConverter : ITeXConverter {
                 "-f",
                 $"build/expression_file_{sessionId}.pdf",
             },
-            SAFE_ENV);
+            SAFE_ENV,
+            cancellationToken: cancellationToken);
     }
 
     public (MemoryStream ImageBinaryStream, MemoryStream? PdfBinaryStream) ConvertExpression(
         String expression,
         Int64 userId,
         String sessionId,
-        Boolean returnPdf = false) {
+        Boolean returnPdf = false,
+        CancellationToken cancellationToken = default) {
         String fileString;
         if (expression.Contains("\\documentclass")) {
             fileString = expression;
@@ -302,12 +316,13 @@ public sealed class TeXConverter : ITeXConverter {
         TeXEngine engine = _userOptionsManager.GetEngineOption(userId);
 
         try {
-            CompileDocument(texPath, engine, userId);
+            CompileDocument(texPath, engine, userId, cancellationToken);
 
             String pdfPath = $"build/expression_file_{sessionId}.pdf";
-            (Double Width, Double Height, Double TranslationX, Double TranslationY) bbox = ExtractBoundingBox(dpi, pdfPath);
+            (Double Width, Double Height, Double TranslationX, Double TranslationY) bbox =
+                ExtractBoundingBox(dpi, pdfPath, cancellationToken);
             bbox = this.CorrectBoundingBoxAspectRatio(dpi, bbox);
-            ConvertPdfToPng(dpi, sessionId, bbox);
+            ConvertPdfToPng(dpi, sessionId, bbox, cancellationToken);
 
             logger.Debug($"Generated image for {expression}");
 
@@ -315,7 +330,7 @@ public sealed class TeXConverter : ITeXConverter {
             MemoryStream imageBinaryStream = new(File.ReadAllBytes(pngPath));
 
             if (returnPdf) {
-                CropPdf(sessionId);
+                CropPdf(sessionId, cancellationToken);
                 String croppedPdfPath = $"build/expression_file_cropped_{sessionId}.pdf";
                 MemoryStream pdfBinaryStream = new(File.ReadAllBytes(croppedPdfPath));
                 return (imageBinaryStream, pdfBinaryStream);

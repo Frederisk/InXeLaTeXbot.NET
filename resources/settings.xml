@@ -4,4 +4,6 @@
   <default_dpi>300</default_dpi>
   <show_code_in_caption_by_default>false</show_code_in_caption_by_default>
   <max_preamble_length>4000</max_preamble_length>
+  <inline_query_debounce_ms>400</inline_query_debounce_ms>
+  <max_concurrent_compilations>0</max_concurrent_compilations>
 </settings>

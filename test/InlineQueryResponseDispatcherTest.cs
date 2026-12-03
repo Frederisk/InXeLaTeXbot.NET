@@ -39,9 +39,8 @@ public sealed class InlineQueryResponseDispatcherTest {
             From = new User { Id = 1153 },
             Id = "id",
         };
-        ManualResetEventSlim nextQueryArrivedEvent = new(false);
 
-        await _sut.RespondToInlineQuery(inlineQuery, nextQueryArrivedEvent);
+        await _sut.RespondToInlineQuery(inlineQuery);
 
         Assert.Single(_bot.FindRequests<SendPhotoRequest>());
     }
@@ -66,13 +65,11 @@ public sealed class InlineQueryResponseDispatcherTest {
             Id = "id",
         };
 
-        ManualResetEventSlim firstEvent = new(false);
-        await _sut.RespondToInlineQuery(inlineQuery, firstEvent);
+        await _sut.RespondToInlineQuery(inlineQuery);
+        await _sut.RespondToInlineQuery(inlineQuery);
 
-        ManualResetEventSlim secondEvent = new(true);
-        await _sut.RespondToInlineQuery(inlineQuery, secondEvent);
-
-        Assert.Single(_bot.FindRequests<AnswerInlineQueryRequest>());
+        // Latest-only coalescing is enforced by UserRequestQueue; direct calls render twice.
+        Assert.Equal(2, _bot.FindRequests<AnswerInlineQueryRequest>().Count());
     }
 
     [Fact]

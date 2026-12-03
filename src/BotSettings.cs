@@ -8,6 +8,8 @@ public sealed class BotSettings {
     public const Int64 DefaultDpiValue = 300;
     public const Boolean DefaultShowCodeInCaption = false;
     public const Int64 DefaultMaxPreambleLength = 4000;
+    public const Int64 DefaultInlineQueryDebounceMilliseconds = 400;
+    public const Int32 DefaultMaxConcurrentCompilations = 0;
 
     public TeXEngine DefaultEngine { get; set; } = TeXEngine.XeLaTeX;
 
@@ -17,12 +19,21 @@ public sealed class BotSettings {
 
     public Int64 MaxPreambleLength { get; set; } = DefaultMaxPreambleLength;
 
+    public Int64 InlineQueryDebounceMilliseconds { get; set; } = DefaultInlineQueryDebounceMilliseconds;
+
+    /// <summary>
+    /// Maximum number of simultaneously running TeX processes. 0 means one per CPU core.
+    /// </summary>
+    public Int32 MaxConcurrentCompilations { get; set; } = DefaultMaxConcurrentCompilations;
+
     public BotSettings Clone() {
         return new BotSettings {
             DefaultEngine = DefaultEngine,
             DefaultDpi = DefaultDpi,
             ShowCodeInCaptionByDefault = ShowCodeInCaptionByDefault,
             MaxPreambleLength = MaxPreambleLength,
+            InlineQueryDebounceMilliseconds = InlineQueryDebounceMilliseconds,
+            MaxConcurrentCompilations = MaxConcurrentCompilations,
         };
     }
 }

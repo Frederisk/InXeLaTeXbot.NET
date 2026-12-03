@@ -55,7 +55,10 @@ public sealed class PreambleManager : IPreambleManager {
         return null;
     }
 
-    public (Boolean Valid, String ErrorMessage) ValidatePreamble(String preamble, TeXEngine engine) {
+    public (Boolean Valid, String ErrorMessage) ValidatePreamble(
+        String preamble,
+        TeXEngine engine,
+        CancellationToken cancellationToken = default) {
         Int64 maxPreambleLength = _settingsProvider.Current.MaxPreambleLength;
         if (preamble.Length > maxPreambleLength) {
             return (false, StringFormatting.Format(
@@ -64,7 +67,10 @@ public sealed class PreambleManager : IPreambleManager {
         }
 
         String document = preamble + "\n\\begin{document}TEST PREAMBLE\\end{document}";
-        File.WriteAllText("./build/validate_preamble.tex", document);
+        String validationName = "validate_preamble_" + Guid.NewGuid().ToString("N");
+        String texPath = $"./build/{validationName}.tex";
+        String logPath = $"./build/{validationName}.log";
+        File.WriteAllText(texPath, document);
 
         try {
             _processRunner.Run(
@@ -76,10 +82,11 @@ public sealed class PreambleManager : IPreambleManager {
                     "-halt-on-error",
                     "-output-directory",
                     "./build",
-                    "./build/validate_preamble.tex",
+                    texPath,
                 },
                 timeout: TimeSpan.FromSeconds(PREAMBLE_VALIDATION_TIMEOUT),
-                closeStandardInput: true);
+                closeStandardInput: true,
+                cancellationToken: cancellationToken);
 
             return (true, String.Empty);
         } catch (Win32Exception) {
@@ -89,7 +96,7 @@ public sealed class PreambleManager : IPreambleManager {
             logger.Warn(msg);
             return (false, msg);
         } catch (CalledProcessException) {
-            String[] lines = File.ReadAllLines("./build/validate_preamble.log");
+            String[] lines = File.ReadAllLines(logPath);
             String? error = GetError(lines);
             // The Python code sliced the result of getError(...), which raised TypeError when
             // the log contained no "! " line. Fall back to the generic message instead.
@@ -106,7 +113,7 @@ public sealed class PreambleManager : IPreambleManager {
             logger.Debug(msg);
             return (false, msg);
         } finally {
-            foreach (String file in Directory.GetFiles("./build", "validate_preamble.*")) {
+            foreach (String file in Directory.GetFiles("./build", validationName + ".*")) {
                 File.Delete(file);
             }
         }
