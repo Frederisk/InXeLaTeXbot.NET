@@ -53,6 +53,7 @@ public sealed class SettingsProvider : ISettingsProvider {
         Int64? defaultDpi = TryParseInt64(root.Element("default_dpi")?.Value);
         Boolean? showCodeInCaption = TryParseBoolean(
             root.Element("show_code_in_caption_by_default")?.Value);
+        Int64? maxPreambleLength = TryParseInt64(root.Element("max_preamble_length")?.Value);
 
         return new BotSettings {
             DefaultEngine = String.IsNullOrWhiteSpace(engine)
@@ -60,6 +61,9 @@ public sealed class SettingsProvider : ISettingsProvider {
                 : engine.Trim(),
             DefaultDpi = defaultDpi is > 0 ? defaultDpi.Value : BotSettings.DefaultDpiValue,
             ShowCodeInCaptionByDefault = showCodeInCaption ?? BotSettings.DefaultShowCodeInCaption,
+            MaxPreambleLength = maxPreambleLength is > 0
+                ? maxPreambleLength.Value
+                : BotSettings.DefaultMaxPreambleLength,
         };
     }
 
@@ -72,7 +76,8 @@ public sealed class SettingsProvider : ISettingsProvider {
                 new XElement("default_dpi", settings.DefaultDpi),
                 new XElement(
                     "show_code_in_caption_by_default",
-                    settings.ShowCodeInCaptionByDefault ? "true" : "false")));
+                    settings.ShowCodeInCaptionByDefault ? "true" : "false"),
+                new XElement("max_preamble_length", settings.MaxPreambleLength)));
     }
 
     private static Int64? TryParseInt64(String? value) {

@@ -8,45 +8,35 @@ public sealed class RuntimeBootstrapTest : IDisposable {
     }
 
     [Fact]
-    public void TestEnsureInitializedCreatesDirectoriesAndDataFiles() {
+    public void TestEnsureInitializedCreatesDirectoriesAndSettings() {
         RuntimeBootstrap.EnsureInitialized(_rootDirectory);
 
         Assert.True(Directory.Exists(Path.Combine(_rootDirectory, "resources")));
         Assert.True(Directory.Exists(Path.Combine(_rootDirectory, "build")));
         Assert.True(Directory.Exists(Path.Combine(_rootDirectory, "log")));
         Assert.True(File.Exists(Path.Combine(_rootDirectory, "resources", RuntimeBootstrap.SettingsFileName)));
-        foreach (String fileName in RuntimeBootstrap.ResourceDatabaseFiles) {
-            String path = Path.Combine(_rootDirectory, "resources", fileName);
-            Assert.True(File.Exists(path));
-            Assert.Equal("{}", File.ReadAllText(path));
-        }
     }
 
     [Fact]
-    public void TestEnsureInitializedDoesNotSeedLegacyFilesAfterMigration() {
-        String resourcesDirectory = Path.Combine(_rootDirectory, "resources");
-        Directory.CreateDirectory(resourcesDirectory);
-        File.WriteAllText(
-            Path.Combine(resourcesDirectory, LegacyUserDataMigrator.UsersXmlFileName),
-            "<users />");
-
+    public void TestEnsureInitializedDoesNotCreateLegacyDatabases() {
         RuntimeBootstrap.EnsureInitialized(_rootDirectory);
 
-        foreach (String fileName in RuntimeBootstrap.ResourceDatabaseFiles) {
-            Assert.False(File.Exists(Path.Combine(resourcesDirectory, fileName)));
-        }
+        String resourcesDirectory = Path.Combine(_rootDirectory, "resources");
+        Assert.False(File.Exists(Path.Combine(resourcesDirectory, "users.json")));
+        Assert.False(File.Exists(Path.Combine(resourcesDirectory, "options.json")));
+        Assert.False(File.Exists(Path.Combine(resourcesDirectory, "preambles.json")));
     }
 
     [Fact]
-    public void TestEnsureInitializedDoesNotOverwriteExistingFiles() {
+    public void TestEnsureInitializedDoesNotOverwriteSettings() {
         String resourcesDirectory = Path.Combine(_rootDirectory, "resources");
         Directory.CreateDirectory(resourcesDirectory);
-        String usersFile = Path.Combine(resourcesDirectory, "users.json");
-        File.WriteAllText(usersFile, "{\"115\":{}}");
+        String settingsFile = Path.Combine(resourcesDirectory, RuntimeBootstrap.SettingsFileName);
+        File.WriteAllText(settingsFile, "<settings><default_dpi>555</default_dpi></settings>");
 
         RuntimeBootstrap.EnsureInitialized(_rootDirectory);
 
-        Assert.Equal("{\"115\":{}}", File.ReadAllText(usersFile));
+        Assert.Equal("<settings><default_dpi>555</default_dpi></settings>", File.ReadAllText(settingsFile));
     }
 
     [Fact]

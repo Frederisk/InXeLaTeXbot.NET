@@ -5,12 +5,17 @@ namespace InXeLaTeXbot.Tests;
 public sealed class PreambleManagerTest : IDisposable {
     private readonly ResourceManager _resourceManager = new();
     private readonly Mock<IProcessRunner> _processRunner = new();
+    private readonly FixedSettingsProvider _settingsProvider = new();
     private readonly String _userDataFile;
     private readonly PreambleManager _sut;
 
     public PreambleManagerTest() {
         _userDataFile = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".xml");
-        _sut = new PreambleManager(_resourceManager, new UserDataStore(_userDataFile), _processRunner.Object);
+        _sut = new PreambleManager(
+            _resourceManager,
+            new UserDataStore(_userDataFile),
+            _settingsProvider,
+            _processRunner.Object);
     }
 
     [Fact]
@@ -33,10 +38,10 @@ public sealed class PreambleManagerTest : IDisposable {
             (false, _resourceManager.GetString("preamble_invalid") + "\n! LaTeX Error: File `mathbb.sty' not found.\n"),
             sut.ValidatePreamble(incorrectPreamble));
 
-        String tooLongPreamble = new('x', (Int32)_resourceManager.GetNumber("max_preamble_length") + 1);
+        String tooLongPreamble = new('x', (Int32)_settingsProvider.Current.MaxPreambleLength + 1);
         String message = StringFormatting.Format(
             _resourceManager.GetString("preamble_too_long"),
-            _resourceManager.GetNumber("max_preamble_length"));
+            _settingsProvider.Current.MaxPreambleLength);
         Assert.Equal((false, message), sut.ValidatePreamble(tooLongPreamble));
     }
 
@@ -128,5 +133,9 @@ public sealed class PreambleManagerTest : IDisposable {
         if (File.Exists(_userDataFile)) {
             File.Delete(_userDataFile);
         }
+    }
+
+    private sealed class FixedSettingsProvider : ISettingsProvider {
+        public BotSettings Current { get; } = new();
     }
 }

@@ -17,6 +17,7 @@ public sealed class SettingsProviderTest : IDisposable {
         Assert.Equal(BotSettings.DefaultEngineName, settings.DefaultEngine);
         Assert.Equal(BotSettings.DefaultDpiValue, settings.DefaultDpi);
         Assert.Equal(BotSettings.DefaultShowCodeInCaption, settings.ShowCodeInCaptionByDefault);
+        Assert.Equal(BotSettings.DefaultMaxPreambleLength, settings.MaxPreambleLength);
     }
 
     [Fact]
@@ -29,6 +30,7 @@ public sealed class SettingsProviderTest : IDisposable {
               <default_engine>lualatex</default_engine>
               <default_dpi>600</default_dpi>
               <show_code_in_caption_by_default>true</show_code_in_caption_by_default>
+              <max_preamble_length>5000</max_preamble_length>
             </settings>
             """);
 
@@ -37,6 +39,7 @@ public sealed class SettingsProviderTest : IDisposable {
         Assert.Equal("lualatex", settings.DefaultEngine);
         Assert.Equal(600, settings.DefaultDpi);
         Assert.True(settings.ShowCodeInCaptionByDefault);
+        Assert.Equal(5000, settings.MaxPreambleLength);
     }
 
     [Fact]
@@ -59,6 +62,7 @@ public sealed class SettingsProviderTest : IDisposable {
               <default_engine></default_engine>
               <default_dpi>-5</default_dpi>
               <show_code_in_caption_by_default>maybe</show_code_in_caption_by_default>
+              <max_preamble_length>0</max_preamble_length>
             </settings>
             """);
 
@@ -67,6 +71,7 @@ public sealed class SettingsProviderTest : IDisposable {
         Assert.Equal(BotSettings.DefaultEngineName, settings.DefaultEngine);
         Assert.Equal(BotSettings.DefaultDpiValue, settings.DefaultDpi);
         Assert.Equal(BotSettings.DefaultShowCodeInCaption, settings.ShowCodeInCaptionByDefault);
+        Assert.Equal(BotSettings.DefaultMaxPreambleLength, settings.MaxPreambleLength);
     }
 
     [Fact]

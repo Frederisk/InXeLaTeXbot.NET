@@ -45,9 +45,13 @@ public sealed class InXeLaTeXbot {
         _bot = bot;
         _resourceManager = resourceManager ?? new ResourceManager();
         IUserDataStore resolvedUserDataStore = userDataStore ?? new UserDataStore();
-        _userOptionsManager = userOptionsManager ?? new UserOptionsManager(resolvedUserDataStore, settingsProvider);
+        ISettingsProvider resolvedSettingsProvider = settingsProvider ?? new SettingsProvider();
+        _userOptionsManager = userOptionsManager ?? new UserOptionsManager(resolvedUserDataStore, resolvedSettingsProvider);
         _usersManager = usersManager ?? new UsersManager(resolvedUserDataStore);
-        _preambleManager = preambleManager ?? new PreambleManager(_resourceManager, resolvedUserDataStore);
+        _preambleManager = preambleManager ?? new PreambleManager(
+            _resourceManager,
+            resolvedUserDataStore,
+            resolvedSettingsProvider);
         ILatexConverter latexConverter1 = latexConverter ?? new LatexConverter(_preambleManager, _userOptionsManager);
         _inlineQueryResponseDispatcher = inlineQueryResponseDispatcher
                                          ?? new InlineQueryResponseDispatcher(

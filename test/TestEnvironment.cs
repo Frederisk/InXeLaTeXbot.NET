@@ -15,14 +15,13 @@ internal static class TestEnvironment {
     internal static void Initialize() {
         Directory.SetCurrentDirectory(FindRepositoryRoot());
         Directory.CreateDirectory("build");
-        EnsureResourceDatabases();
+        EnsureRuntimeResources();
     }
 
     /// <summary>
-    /// The runtime JSON databases contain user data and are not committed. Create empty
-    /// seeds when they are absent so the tests can run on a fresh clone.
+    /// Makes sure that the runtime directories and the settings file exist.
     /// </summary>
-    internal static void EnsureResourceDatabases() {
+    internal static void EnsureRuntimeResources() {
         RuntimeBootstrap.EnsureInitialized();
     }
 

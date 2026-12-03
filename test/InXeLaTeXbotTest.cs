@@ -45,7 +45,7 @@ public sealed class InXeLaTeXbotTest {
 
     [Fact]
     public async Task TestIncorrectPreambleRegistration() {
-        Int64 maxPreambleLength = _resourceManager.GetNumber("max_preamble_length");
+        Int64 maxPreambleLength = new BotSettings().MaxPreambleLength;
         String tooLongPreamble = new('x', (Int32)maxPreambleLength + 1);
         String expectedMessage = StringFormatting.Format(
             _resourceManager.GetString("preamble_too_long"),

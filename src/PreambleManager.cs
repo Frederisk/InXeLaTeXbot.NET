@@ -10,14 +10,17 @@ public sealed class PreambleManager : IPreambleManager {
 
     private readonly IResourceManager _resourceManager;
     private readonly IUserDataStore _userDataStore;
+    private readonly ISettingsProvider _settingsProvider;
     private readonly IProcessRunner _processRunner;
 
     public PreambleManager(
         IResourceManager resourceManager,
         IUserDataStore? userDataStore = null,
+        ISettingsProvider? settingsProvider = null,
         IProcessRunner? processRunner = null) {
         _resourceManager = resourceManager;
         _userDataStore = userDataStore ?? new UserDataStore();
+        _settingsProvider = settingsProvider ?? new SettingsProvider();
         _processRunner = processRunner ?? new ProcessRunner();
     }
 
@@ -50,7 +53,7 @@ public sealed class PreambleManager : IPreambleManager {
     }
 
     public (Boolean Valid, String ErrorMessage) ValidatePreamble(String preamble) {
-        Int64 maxPreambleLength = _resourceManager.GetNumber("max_preamble_length");
+        Int64 maxPreambleLength = _settingsProvider.Current.MaxPreambleLength;
         if (preamble.Length > maxPreambleLength) {
             return (false, StringFormatting.Format(
                 _resourceManager.GetString("preamble_too_long"),

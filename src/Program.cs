@@ -24,8 +24,6 @@ if (missingResourceFiles.Count > 0) {
     return;
 }
 
-LegacyUserDataMigrator.MigrateIfNeeded();
-
 TelegramBotClient bot = new(configuration.BotToken);
 InXeLaTeXbot.InXeLaTeXbot inXeLaTeXbot = new(bot, configuration.GroupChatId);
 inXeLaTeXbot.Launch();
