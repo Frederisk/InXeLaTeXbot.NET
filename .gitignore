@@ -3,7 +3,6 @@ obj/
 build/
 log/
 .env
-*.user
 
 # Migrated runtime databases (contain Telegram user data; recreate with setup.ps1
 # or tools/convert_pkl_to_json.py). The empty seed files are created on first run.
