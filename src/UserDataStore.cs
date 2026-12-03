@@ -139,7 +139,7 @@ public sealed class UserDataStore : IUserDataStore {
         }
 
         if (record.Engine is not null) {
-            element.Add(new XElement("engine", record.Engine));
+            element.Add(new XElement("engine", record.Engine.Value.CommandName()));
         }
 
         return element;
@@ -166,7 +166,7 @@ public sealed class UserDataStore : IUserDataStore {
                 Preamble = userElement.Element("preamble")?.Value,
                 Dpi = TryParseInt64(userElement.Element("dpi")?.Value),
                 ShowCodeInCaption = TryParseBoolean(userElement.Element("show_code_in_caption")?.Value),
-                Engine = userElement.Element("engine")?.Value,
+                Engine = TryParseEngine(userElement.Element("engine")?.Value),
             };
         }
 
@@ -181,5 +181,9 @@ public sealed class UserDataStore : IUserDataStore {
 
     private static Boolean? TryParseBoolean(String? value) {
         return Boolean.TryParse(value, out Boolean parsed) ? parsed : null;
+    }
+
+    private static TeXEngine? TryParseEngine(String? value) {
+        return TeXEngineExtensions.TryParse(value, out TeXEngine engine) ? engine : null;
     }
 }

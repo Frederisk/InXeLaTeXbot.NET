@@ -13,4 +13,7 @@ public sealed class UserOptions {
 
     [JsonPropertyName("dpi")]
     public Int64? Dpi { get; set; }
+
+    [JsonPropertyName("engine")]
+    public TeXEngine? Engine { get; set; }
 }

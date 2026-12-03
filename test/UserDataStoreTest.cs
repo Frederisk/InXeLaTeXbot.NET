@@ -17,7 +17,7 @@ public sealed class UserDataStoreTest : IDisposable {
             record.Preamble = "\\documentclass{article}\n\\begin{document}";
             record.Dpi = 800;
             record.ShowCodeInCaption = true;
-            record.Engine = "lualatex";
+            record.Engine = TeXEngine.LuaLaTeX;
         });
 
         UserDataStore reloaded = new(_filePath);
@@ -25,7 +25,7 @@ public sealed class UserDataStoreTest : IDisposable {
         Assert.Equal("\\documentclass{article}\n\\begin{document}", record.Preamble);
         Assert.Equal(800, record.Dpi);
         Assert.True(record.ShowCodeInCaption);
-        Assert.Equal("lualatex", record.Engine);
+        Assert.Equal(TeXEngine.LuaLaTeX, record.Engine);
         Assert.Equal(new Int64[] { 115 }, reloaded.GetKnownUserIds());
     }
 

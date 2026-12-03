@@ -14,7 +14,7 @@ InXeLaTeXbot-dotnet/
 ## Requirements
 
 - .NET 10 SDK
-- `xelatex` (TeX Live) on `PATH`
+- `xelatex` (TeX Live) on `PATH`; `lualatex` and `pdflatex` are optional alternatives
 - `gs` (Ghostscript) on `PATH`
 
 ## Run
@@ -36,12 +36,15 @@ resource files are not present.
 
 ## Data files
 
-- `resources/settings.xml` - bot-wide defaults: `default_engine` (`xelatex` by default),
-  `default_dpi`, `show_code_in_caption_by_default` and `max_preamble_length`. These
-  values are server-side only; users cannot change them through the bot.
+- `resources/settings.xml` - bot-wide defaults: `default_engine` (`xelatex`, `lualatex`
+  or `pdflatex`; `xelatex` by default), `default_dpi`,
+  `show_code_in_caption_by_default` and `max_preamble_length`. These values are
+  server-side only; users cannot change them through the bot.
 - `resources/users.xml` - one `<user id="...">` element per Telegram user, containing the
   custom preamble, DPI, caption preference and engine override. Values that are absent
-  fall back to `settings.xml`.
+  fall back to `settings.xml`. Users can switch engines with
+  `/setengine <xelatex|lualatex|pdflatex>` or reset the override with
+  `/setengine default`.
 
 ## Test
 

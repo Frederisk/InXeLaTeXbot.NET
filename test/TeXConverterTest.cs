@@ -1,3 +1,5 @@
+using System.ComponentModel;
+
 using Moq;
 
 namespace InXeLaTeXbot.Tests;
@@ -47,10 +49,10 @@ public sealed class TeXConverterTest {
     [Trait("Category", "Integration")]
     public void TestCompileDocument() {
         LoggingServer.GetInstance().Debug("Started compilation");
-        _sut.CompileDocument("resources/test/pdflatex.tex");
+        _sut.CompileDocument("resources/test/pdflatex.tex", TeXEngine.XeLaTeX);
         LoggingServer.GetInstance().Debug("Compilation finished");
 
-        ValueException err = Assert.Throws<ValueException>(() => _sut.CompileDocument("resources/test/pdflatexwerror.tex"));
+        ValueException err = Assert.Throws<ValueException>(() => _sut.CompileDocument("resources/test/pdflatexwerror.tex", TeXEngine.XeLaTeX));
         Assert.Equal("! Missing lol inserted\nasldkasdaskd;laskd;a\n", err.Message);
 
         foreach (String file in Directory.GetFiles("build", "pdflatex*")) {
@@ -62,15 +64,73 @@ public sealed class TeXConverterTest {
     [Trait("Category", "Integration")]
     public void TestCompileDocumentHangupHandling() {
         try {
-            ValueException err = Assert.Throws<ValueException>(() => _sut.CompileDocument("resources/test/pdflatex_hanging_file.tex"));
+            ValueException err = Assert.Throws<ValueException>(() => _sut.CompileDocument("resources/test/pdflatex_hanging_file.tex", TeXEngine.XeLaTeX));
             // The Python source raises "xelatex has likely hung up..." while the original test
             // still asserted a different message; this port asserts actual behaviour.
-            Assert.Equal("xelatex has likely hung up and had to be killed. Congratulations!", err.Message);
+            Assert.Equal("XeLaTeX has likely hung up and had to be killed. Congratulations!", err.Message);
         } finally {
             foreach (String file in Directory.GetFiles("build", "pdflatex_hanging_file*")) {
                 File.Delete(file);
             }
         }
+    }
+
+    [Theory]
+    [InlineData(TeXEngine.XeLaTeX, "xelatex")]
+    [InlineData(TeXEngine.LuaLaTeX, "lualatex")]
+    [InlineData(TeXEngine.PdfLaTeX, "pdflatex")]
+    public void TestCompileDocumentUsesSelectedEngine(TeXEngine engine, String commandName) {
+        Mock<IProcessRunner> processRunner = new();
+        processRunner
+            .Setup(runner => runner.Run(
+                It.IsAny<String>(),
+                It.IsAny<IReadOnlyList<String>>(),
+                It.IsAny<IReadOnlyDictionary<String, String?>?>(),
+                It.IsAny<TimeSpan?>(),
+                It.IsAny<Boolean>()))
+            .Returns(String.Empty);
+        Mock<IUserOptionsManager> userOptionsManager = new();
+        TeXConverter sut = new(
+            new PreambleManager(new ResourceManager()),
+            userOptionsManager.Object,
+            processRunner.Object);
+
+        sut.CompileDocument("build/test.tex", engine);
+
+        processRunner.Verify(
+            runner => runner.Run(
+                commandName,
+                It.Is<IReadOnlyList<String>>(arguments =>
+                    arguments.Contains("-no-shell-escape")
+                    && arguments.Contains("-interaction=nonstopmode")
+                    && arguments.Contains("build/test.tex")),
+                It.IsAny<IReadOnlyDictionary<String, String?>?>(),
+                TimeSpan.FromSeconds(16),
+                false),
+            Times.Once);
+    }
+
+    [Fact]
+    public void TestCompileDocumentHandlesMissingEngine() {
+        Mock<IProcessRunner> processRunner = new();
+        processRunner
+            .Setup(runner => runner.Run(
+                It.IsAny<String>(),
+                It.IsAny<IReadOnlyList<String>>(),
+                It.IsAny<IReadOnlyDictionary<String, String?>?>(),
+                It.IsAny<TimeSpan?>(),
+                It.IsAny<Boolean>()))
+            .Throws(new Win32Exception());
+        Mock<IUserOptionsManager> userOptionsManager = new();
+        TeXConverter sut = new(
+            new PreambleManager(new ResourceManager()),
+            userOptionsManager.Object,
+            processRunner.Object);
+
+        ValueException err = Assert.Throws<ValueException>(
+            () => sut.CompileDocument("build/test.tex", TeXEngine.PdfLaTeX));
+
+        Assert.Contains("pdfLaTeX", err.Message);
     }
 
     [Fact]

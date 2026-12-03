@@ -14,7 +14,7 @@ public sealed class SettingsProviderTest : IDisposable {
     public void TestMissingFileUsesDefaults() {
         BotSettings settings = new SettingsProvider(_filePath).Current;
 
-        Assert.Equal(BotSettings.DefaultEngineName, settings.DefaultEngine);
+        Assert.Equal(TeXEngine.XeLaTeX, settings.DefaultEngine);
         Assert.Equal(BotSettings.DefaultDpiValue, settings.DefaultDpi);
         Assert.Equal(BotSettings.DefaultShowCodeInCaption, settings.ShowCodeInCaptionByDefault);
         Assert.Equal(BotSettings.DefaultMaxPreambleLength, settings.MaxPreambleLength);
@@ -36,7 +36,7 @@ public sealed class SettingsProviderTest : IDisposable {
 
         BotSettings settings = new SettingsProvider(_filePath).Current;
 
-        Assert.Equal("lualatex", settings.DefaultEngine);
+        Assert.Equal(TeXEngine.LuaLaTeX, settings.DefaultEngine);
         Assert.Equal(600, settings.DefaultDpi);
         Assert.True(settings.ShowCodeInCaptionByDefault);
         Assert.Equal(5000, settings.MaxPreambleLength);
@@ -48,7 +48,7 @@ public sealed class SettingsProviderTest : IDisposable {
 
         BotSettings settings = new SettingsProvider(_filePath).Current;
 
-        Assert.Equal(BotSettings.DefaultEngineName, settings.DefaultEngine);
+        Assert.Equal(TeXEngine.XeLaTeX, settings.DefaultEngine);
         Assert.Equal(BotSettings.DefaultDpiValue, settings.DefaultDpi);
     }
 
@@ -59,7 +59,7 @@ public sealed class SettingsProviderTest : IDisposable {
             """
             <?xml version="1.0" encoding="utf-8"?>
             <settings>
-              <default_engine></default_engine>
+              <default_engine>unknown</default_engine>
               <default_dpi>-5</default_dpi>
               <show_code_in_caption_by_default>maybe</show_code_in_caption_by_default>
               <max_preamble_length>0</max_preamble_length>
@@ -68,7 +68,7 @@ public sealed class SettingsProviderTest : IDisposable {
 
         BotSettings settings = new SettingsProvider(_filePath).Current;
 
-        Assert.Equal(BotSettings.DefaultEngineName, settings.DefaultEngine);
+        Assert.Equal(TeXEngine.XeLaTeX, settings.DefaultEngine);
         Assert.Equal(BotSettings.DefaultDpiValue, settings.DefaultDpi);
         Assert.Equal(BotSettings.DefaultShowCodeInCaption, settings.ShowCodeInCaptionByDefault);
         Assert.Equal(BotSettings.DefaultMaxPreambleLength, settings.MaxPreambleLength);
@@ -79,7 +79,7 @@ public sealed class SettingsProviderTest : IDisposable {
         SettingsProvider.EnsureSettingsFile(_filePath);
 
         Assert.True(File.Exists(_filePath));
-        Assert.Equal(BotSettings.DefaultEngineName, new SettingsProvider(_filePath).Current.DefaultEngine);
+        Assert.Equal(TeXEngine.XeLaTeX, new SettingsProvider(_filePath).Current.DefaultEngine);
     }
 
     [Fact]

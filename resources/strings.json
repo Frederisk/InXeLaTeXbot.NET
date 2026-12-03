@@ -16,5 +16,9 @@
     "inline_query_too_long":"Syntax error. Your query may be too long!",
     "telegram_error":"Telegram error: ",
     "dpi_value_error":"The requested DPI value can't be used. Only integer values between 100 and 1000 are supported.",
-    "dpi_set":"DPI was set to %d."
+    "dpi_set":"DPI was set to %d.",
+    "engine_value_error":"Unknown engine. Use /setengine xelatex, /setengine lualatex, /setengine pdflatex, or /setengine default.",
+    "engine_set":"TeX engine set to %s.",
+    "engine_reset":"TeX engine reset to the bot default (%s).",
+    "engine_not_found":"%s is not installed or is not available on PATH."
 }

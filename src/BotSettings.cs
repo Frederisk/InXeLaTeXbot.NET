@@ -5,12 +5,11 @@ namespace InXeLaTeXbot;
 /// these settings.
 /// </summary>
 public sealed class BotSettings {
-    public const String DefaultEngineName = "xelatex";
     public const Int64 DefaultDpiValue = 300;
     public const Boolean DefaultShowCodeInCaption = false;
     public const Int64 DefaultMaxPreambleLength = 4000;
 
-    public String DefaultEngine { get; set; } = DefaultEngineName;
+    public TeXEngine DefaultEngine { get; set; } = TeXEngine.XeLaTeX;
 
     public Int64 DefaultDpi { get; set; } = DefaultDpiValue;
 

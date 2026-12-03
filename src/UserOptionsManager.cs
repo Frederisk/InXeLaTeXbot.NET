@@ -29,11 +29,20 @@ public sealed class UserOptionsManager : IUserOptionsManager {
         _userDataStore.Update(userId, record => record.ShowCodeInCaption = value);
     }
 
+    public TeXEngine GetEngineOption(Int64 userId) {
+        return GetUserOptions(userId).Engine ?? _settingsProvider.Current.DefaultEngine;
+    }
+
+    public void SetEngineOption(Int64 userId, TeXEngine? engine) {
+        _userDataStore.Update(userId, record => record.Engine = engine);
+    }
+
     public UserOptions GetUserOptions(Int64 userId) {
         UserRecord? record = _userDataStore.Find(userId);
         return new UserOptions {
             Dpi = record?.Dpi,
             ShowCodeInCaption = record?.ShowCodeInCaption,
+            Engine = record?.Engine,
         };
     }
 
@@ -41,6 +50,7 @@ public sealed class UserOptionsManager : IUserOptionsManager {
         _userDataStore.Update(userId, record => {
             record.Dpi = userOptions.Dpi;
             record.ShowCodeInCaption = userOptions.ShowCodeInCaption;
+            record.Engine = userOptions.Engine;
         });
     }
 
@@ -49,6 +59,7 @@ public sealed class UserOptionsManager : IUserOptionsManager {
         return new UserOptions {
             ShowCodeInCaption = settings.ShowCodeInCaptionByDefault,
             Dpi = settings.DefaultDpi,
+            Engine = settings.DefaultEngine,
         };
     }
 }
