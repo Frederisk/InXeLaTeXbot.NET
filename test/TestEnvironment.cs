@@ -23,13 +23,7 @@ internal static class TestEnvironment {
     /// seeds when they are absent so the tests can run on a fresh clone.
     /// </summary>
     internal static void EnsureResourceDatabases() {
-        Directory.CreateDirectory("resources");
-        foreach (String name in new[] { "options", "preambles", "users" }) {
-            String path = Path.Combine("resources", name + ".json");
-            if (!File.Exists(path)) {
-                File.WriteAllText(path, "{}");
-            }
-        }
+        RuntimeBootstrap.EnsureInitialized();
     }
 
     internal static Update CreateMessageUpdate(Int64 userId, String text, Int32 messageId = 1) {
