@@ -46,6 +46,35 @@ public sealed class InXeLaTeXbotTest {
     }
 
     [Fact]
+    public async Task TestOnStartUsesChatIdForPhoto() {
+        Update update = new() {
+            Message = new Message {
+                Id = 1,
+                From = new User { Id = 999 },
+                Chat = new Chat { Id = -1001234567890, Type = ChatType.Group },
+                Text = "/start",
+            },
+        };
+
+        await _sut.OnStart(update);
+
+        SendPhotoRequest? photoRequest = _bot.FindLastRequest<SendPhotoRequest>();
+        Assert.NotNull(photoRequest);
+        Assert.Equal(-1001234567890, photoRequest!.ChatId!.Identifier);
+    }
+
+    [Fact]
+    public async Task TestSetDpiWithBotSuffix() {
+        await _sut.DispatchUpdate(
+            TestEnvironment.CreateMessageUpdate(115, "/setdpi@InXeLaTeXbot 600"));
+
+        _userOptionsManager.Verify(manager => manager.SetDpiOption(115, 600), Times.Once);
+        Assert.Contains(
+            _bot.FindRequests<SendMessageRequest>(),
+            request => request.Text == "DPI was set to 600.");
+    }
+
+    [Fact]
     public async Task TestIncorrectPreambleRegistration() {
         Int64 maxPreambleLength = new BotSettings().MaxPreambleLength;
         String tooLongPreamble = new('x', (Int32)maxPreambleLength + 1);

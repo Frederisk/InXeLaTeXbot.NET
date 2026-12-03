@@ -195,9 +195,14 @@ public sealed class InXeLaTeXbot {
             _resourceManager.GetString("greeting_line_one"),
             cancellationToken: cancellationToken);
         using (FileStream f = File.OpenRead("resources/demo.png")) {
-            await _bot.SendPhoto(
-                chatId: message.From.Id,
-                photo: new InputFileStream(f),
+            await TelegramRetry.ExecuteAsync(
+                token => {
+                    f.Position = 0;
+                    return _bot.SendPhoto(
+                        chatId: message.Chat.Id,
+                        photo: new InputFileStream(f),
+                        cancellationToken: token);
+                },
                 cancellationToken: cancellationToken);
         }
 
@@ -339,7 +344,7 @@ public sealed class InXeLaTeXbot {
         Message message = update.Message!;
         Int64 userId = message.From!.Id;
         String text = message.Text!;
-        String valueText = text.Length > 8 ? text[8..] : String.Empty;
+        String? valueText = ExtractCommandArgument(text);
         try {
             if (!Int64.TryParse(valueText, NumberStyles.Integer, CultureInfo.InvariantCulture, out Int64 dpi)) {
                 throw new ValueException("Incorrect dpi value");
@@ -454,25 +459,27 @@ public sealed class InXeLaTeXbot {
     }
 
     private async Task<Int64> SendMessageToUser(Int64 userId, String message, ParseMode? parseMode = ParseMode.Html) {
-        Int32 attempt = 0;
-        while (attempt < 10) {
-            try {
-                await _bot.SendMessage(
+        try {
+            await TelegramRetry.ExecuteAsync(
+                token => _bot.SendMessage(
                     chatId: userId,
                     text: message,
-                    parseMode: parseMode ?? ParseMode.None);
-                return userId;
-            } catch (RequestException err) {
-                attempt++;
-                logger.Warn($"Could not broadcast message for {userId}, error: {err.Message}");
-                await Task.Delay(TimeSpan.FromSeconds(15));
-            }
+                    parseMode: parseMode ?? ParseMode.None,
+                    cancellationToken: token),
+                maxAttempts: 10,
+                cancellationToken: _cancellationTokenSource.Token);
+            return userId;
+        } catch (RequestException err) {
+            logger.Warn($"Could not broadcast message for {userId}, error: {err.Message}");
+            return -userId;
         }
-
-        return -userId;
     }
 
     private static String? ExtractCommandArgument(String text) {
+        if (!text.StartsWith('/')) {
+            return null;
+        }
+
         Int32 end = 1;
         while (end < text.Length && !Char.IsWhiteSpace(text[end])) {
             end++;
