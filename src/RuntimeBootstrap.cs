@@ -1,9 +1,9 @@
 namespace InXeLaTeXbot;
 
 /// <summary>
-/// Replaces <c>setup.ps1</c>: ensures that the directories and the settings file required
-/// by the bot exist before it starts. Existing files are never overwritten, so running the
-/// bot multiple times is safe.
+/// Ensures that the runtime directories and the settings file required by the bot exist
+/// before it starts. Existing files are never overwritten, so running the bot multiple
+/// times is safe.
 /// </summary>
 public static class RuntimeBootstrap {
     public const String SettingsFileName = "settings.xml";

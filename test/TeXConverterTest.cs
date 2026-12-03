@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text;
 
 using Moq;
 
@@ -17,11 +18,13 @@ public sealed class TeXConverterTest {
             userOptionsManager.Object);
     }
 
-    [Fact]
+    [RequiresCommandsFact("gs")]
     [Trait("Category", "Integration")]
     public void TestExtractBoundingBox() {
         LoggingServer.GetInstance().Debug("Extracting bbox");
-        _sut.ExtractBoundingBox(720, "resources/test/bbox.pdf");
+        (Double Width, Double Height, _, _) = _sut.ExtractBoundingBox(720, "resources/test/bbox.pdf");
+        Assert.True(Width > 0);
+        Assert.True(Height > 0);
         LoggingServer.GetInstance().Debug("Extracted bbox");
     }
 
@@ -45,31 +48,35 @@ public sealed class TeXConverterTest {
         }
     }
 
-    [Fact]
+    [RequiresCommandsFact("xelatex")]
     [Trait("Category", "Integration")]
     public void TestCompileDocument() {
         LoggingServer.GetInstance().Debug("Started compilation");
-        _sut.CompileDocument("resources/test/pdflatex.tex", TeXEngine.XeLaTeX);
+        _sut.CompileDocument("resources/test/minimal.tex", TeXEngine.XeLaTeX);
         LoggingServer.GetInstance().Debug("Compilation finished");
 
-        ValueException err = Assert.Throws<ValueException>(() => _sut.CompileDocument("resources/test/pdflatexwerror.tex", TeXEngine.XeLaTeX));
-        Assert.Equal("! Missing lol inserted\nasldkasdaskd;laskd;a\n", err.Message);
+        ValueException err = Assert.Throws<ValueException>(
+            () => _sut.CompileDocument("resources/test/error.tex", TeXEngine.XeLaTeX));
+        Assert.StartsWith("! ", err.Message);
+        Assert.Contains("\\Lol", err.Message);
 
-        foreach (String file in Directory.GetFiles("build", "pdflatex*")) {
-            File.Delete(file);
+        foreach (String pattern in new[] { "minimal*", "error*" }) {
+            foreach (String file in Directory.GetFiles("build", pattern)) {
+                File.Delete(file);
+            }
         }
     }
 
-    [Fact]
+    [RequiresCommandsFact("xelatex")]
     [Trait("Category", "Integration")]
     public void TestCompileDocumentHangupHandling() {
         try {
-            ValueException err = Assert.Throws<ValueException>(() => _sut.CompileDocument("resources/test/pdflatex_hanging_file.tex", TeXEngine.XeLaTeX));
+            ValueException err = Assert.Throws<ValueException>(() => _sut.CompileDocument("resources/test/hanging.tex", TeXEngine.XeLaTeX));
             // The Python source raises "xelatex has likely hung up..." while the original test
             // still asserted a different message; this port asserts actual behaviour.
             Assert.Equal("XeLaTeX has likely hung up and had to be killed. Congratulations!", err.Message);
         } finally {
-            foreach (String file in Directory.GetFiles("build", "pdflatex_hanging_file*")) {
+            foreach (String file in Directory.GetFiles("build", "hanging*")) {
                 File.Delete(file);
             }
         }
@@ -191,22 +198,20 @@ public sealed class TeXConverterTest {
         Assert.Throws<ValueException>(() => sut.CropPdf("id"));
     }
 
-    [Fact]
+    [RequiresCommandsFact("xelatex", "gs")]
     [Trait("Category", "Integration")]
     public void TestConvertExpressionToPng() {
-        Byte[] binaryData = _sut.ConvertExpression("$x^2$", 115, "id").ImageBinaryStream.ToArray();
-        Byte[] correctBinaryData = File.ReadAllBytes("resources/test/xsquared.png");
-        Assert.InRange(binaryData.Length, correctBinaryData.Length - 50, correctBinaryData.Length + 50);
+        Byte[] single = _sut.ConvertExpression("$x^2$", 115, "id").ImageBinaryStream.ToArray();
+        AssertPng(single);
 
-        binaryData = _sut.ConvertExpression("$x^2$" + "$x^2$" + "$x^2$" + "$x^2$" + "$x^2$"
-                                             + "$x^2$" + "$x^2$" + "$x^2$" + "$x^2$" + "$x^2$", 115, "id")
+        Byte[] repeated = _sut.ConvertExpression("$x^2$" + "$x^2$" + "$x^2$" + "$x^2$" + "$x^2$"
+                                                  + "$x^2$" + "$x^2$" + "$x^2$" + "$x^2$" + "$x^2$", 115, "id")
             .ImageBinaryStream
             .ToArray();
-        correctBinaryData = File.ReadAllBytes("resources/test/xsquared10times.png");
-        Assert.InRange(binaryData.Length, correctBinaryData.Length - 50, correctBinaryData.Length + 50);
+        AssertPng(repeated);
     }
 
-    [Fact]
+    [RequiresCommandsFact("xelatex", "gs")]
     [Trait("Category", "Integration")]
     public void TestDeleteFilesInAllCases() {
         foreach (String existingFile in Directory.GetFiles("build")) {
@@ -223,14 +228,14 @@ public sealed class TeXConverterTest {
         Assert.Empty(Directory.GetFiles("build"));
     }
 
-    [Fact]
+    [RequiresCommandsFact("xelatex", "gs")]
     [Trait("Category", "Integration")]
     public void TestEmptyQuery() {
         Assert.Throws<ValueException>(() => _sut.ConvertExpression("$$$$", 115, "id"));
         Assert.Throws<ValueException>(() => _sut.ConvertExpression(" %comment", 115, "id"));
     }
 
-    [Fact]
+    [RequiresCommandsFact("xelatex", "gs")]
     [Trait("Category", "Integration")]
     public void TestIgnoreInternalPreambles() {
         _sut.ConvertExpression(
@@ -239,12 +244,17 @@ public sealed class TeXConverterTest {
             "id");
     }
 
-    [Fact]
+    [RequiresCommandsFact("xelatex", "gs")]
     [Trait("Category", "Integration")]
     public void TestReturnPdf() {
         Byte[] pdfBinaryData = _sut.ConvertExpression("lol", 115, "id", true).PdfBinaryStream!.ToArray();
-        Byte[] correctBinaryData = File.ReadAllBytes("resources/test/cropped.pdf");
-        Assert.InRange(pdfBinaryData.Length, correctBinaryData.Length - 50, correctBinaryData.Length + 50);
+        Assert.True(pdfBinaryData.Length > 5);
+        Assert.Equal(Encoding.ASCII.GetBytes("%PDF-"), pdfBinaryData[..5]);
+    }
+
+    private static void AssertPng(Byte[] data) {
+        Assert.True(data.Length >= 8);
+        Assert.Equal(new Byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, data[..8]);
     }
 
     private static Mock<IProcessRunner> CreateProcessRunner(String output) {

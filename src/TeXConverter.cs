@@ -230,7 +230,9 @@ public sealed class TeXConverter : ITeXConverter {
         } catch (Win32Exception) {
             throw new ValueException($"{engine.DisplayName()} is not installed or could not be started.");
         } catch (CalledProcessException) {
-            String logFile = Path.ChangeExtension(fileName, ".log");
+            String logFile = Path.Combine(
+                "build",
+                Path.GetFileNameWithoutExtension(fileName) + ".log");
             String msg;
             try {
                 msg = GetError(File.ReadAllLines(logFile));
