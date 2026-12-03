@@ -13,18 +13,18 @@ public static class RuntimeBootstrap {
     /// missing file means that the bot is running from the wrong directory or that the
     /// deployment is incomplete.
     /// </summary>
-    public static readonly IReadOnlyList<String> RequiredResourceFiles = new[] {
+    public static readonly IReadOnlyList<String> RequiredResourceFiles = [
         "strings.json",
         "default_preamble.txt",
         "demo.png",
-        "available_commands.html",
-    };
+        "available_commands.html"
+    ];
 
-    private static readonly String[] runtimeDirectories = new[] {
+    private static readonly String[] runtimeDirectories = [
         "resources",
         "build",
-        "log",
-    };
+        "log"
+    ];
 
     public static void EnsureInitialized(String rootDirectory = ".") {
         foreach (String directory in runtimeDirectories) {

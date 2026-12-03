@@ -33,7 +33,7 @@ public sealed class LoggingServer {
 
         _currentDate = DateTime.Today;
 
-        Thread thread = new(Run) { IsBackground = true };
+        Thread thread = new(this.Run) { IsBackground = true };
         thread.Start();
     }
 
@@ -42,11 +42,11 @@ public sealed class LoggingServer {
     }
 
     public void Debug(String message) {
-        Enqueue("DEBUG", message);
+        this.Enqueue("DEBUG", message);
     }
 
     public void Warn(String message) {
-        Enqueue("WARNING", message);
+        this.Enqueue("WARNING", message);
     }
 
     private void Enqueue(String level, String message) {
@@ -59,7 +59,7 @@ public sealed class LoggingServer {
             foreach ((String level, String message) in _messageQueue.GetConsumingEnumerable()) {
                 try {
                     if (_writer is null) {
-                        TryReopen();
+                        this.TryReopen();
                     }
 
                     if (_writer is null) {
@@ -68,14 +68,14 @@ public sealed class LoggingServer {
 
                     DateTime now = DateTime.Now;
                     if (now.Date != _currentDate) {
-                        Rotate(now.Date);
+                        this.Rotate(now.Date);
                     }
 
                     // Python format: '%(asctime)s.%(msecs)03d [%(levelname)s] %(message)s' with datefmt '%I:%M:%S'.
                     _writer.WriteLine($"{now:hh:mm:ss}.{now.Millisecond:000} [{level}] {message}");
                 } catch (Exception err) when (err is IOException or UnauthorizedAccessException) {
                     Console.Error.WriteLine($"Could not write the log file: {err.Message}");
-                    TryReopen();
+                    this.TryReopen();
                 }
             }
         } finally {
@@ -105,7 +105,7 @@ public sealed class LoggingServer {
             // Do not retry the rotation for every message.
             _currentDate = newDate;
         } finally {
-            TryReopen();
+            this.TryReopen();
         }
     }
 

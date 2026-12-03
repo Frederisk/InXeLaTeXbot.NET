@@ -38,11 +38,7 @@ public sealed class PreambleManager : IPreambleManager {
 
     public String GetPreambleFromDatabase(Int64 preambleId) {
         String? preamble = _userDataStore.Find(preambleId)?.Preamble;
-        if (preamble is null) {
-            throw new KeyNotFoundException($"No custom preamble is stored for user {preambleId}.");
-        }
-
-        return preamble;
+        return preamble ?? throw new KeyNotFoundException($"No custom preamble is stored for user {preambleId}.");
     }
 
     public void PutPreambleToDatabase(Int64 preambleId, String preamble) {
@@ -80,15 +76,14 @@ public sealed class PreambleManager : IPreambleManager {
         try {
             _processRunner.Run(
                 engine.CommandName(),
-                new[]
-                {
+                [
                     "-interaction=nonstopmode",
                     engine.NoOutputArgument(),
                     "-halt-on-error",
                     "-output-directory",
                     "./build",
-                    texPath,
-                },
+                    texPath
+                ],
                 timeout: TimeSpan.FromSeconds(PREAMBLE_VALIDATION_TIMEOUT),
                 closeStandardInput: true,
                 cancellationToken: cancellationToken);
@@ -104,7 +99,7 @@ public sealed class PreambleManager : IPreambleManager {
             String msg = String.Empty;
             try {
                 String[] lines = File.ReadAllLines(logPath);
-                String? error = GetError(lines);
+                String? error = this.GetError(lines);
                 // The Python code sliced the result of getError(...), which raised TypeError when
                 // the log contained no "! " line. Fall back to the generic message instead.
                 msg = error is null ? String.Empty : error[..^1];

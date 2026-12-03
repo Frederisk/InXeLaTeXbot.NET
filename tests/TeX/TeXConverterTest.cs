@@ -150,14 +150,14 @@ public sealed class TeXConverterTest {
     public void TestExtractBoundingBoxParsesGhostscriptOutput() {
         TeXConverter sut = CreateConverter(CreateProcessRunner("%%BoundingBox: 0 0 100 200\n"));
 
-        (Double Width, Double Height, Double TranslationX, Double TranslationY) bbox =
+        (Double Width, Double Height, Double TranslationX, Double TranslationY) =
             sut.ExtractBoundingBox(72, "x.pdf");
 
         Double sizeFactor = 72.0 / 72.27;
-        Assert.Equal(136.135 * sizeFactor, bbox.Width, 3);
-        Assert.Equal(214.454 * sizeFactor, bbox.Height, 3);
-        Assert.Equal(18.0675, bbox.TranslationX, 4);
-        Assert.Equal(7.227, bbox.TranslationY, 3);
+        Assert.Equal(136.135 * sizeFactor, Width, 3);
+        Assert.Equal(214.454 * sizeFactor, Height, 3);
+        Assert.Equal(18.0675, TranslationX, 4);
+        Assert.Equal(7.227, TranslationY, 3);
     }
 
     [Fact]

@@ -9,7 +9,7 @@ public sealed class TelegramRetryTest {
     [Fact]
     public async Task TestRetriesRateLimitAfterRequestedDelay() {
         Int32 attempts = 0;
-        List<TimeSpan> delays = new();
+        List<TimeSpan> delays = [];
 
         String result = await TelegramRetry.ExecuteAsync<String>(
             _ => {
@@ -37,7 +37,7 @@ public sealed class TelegramRetryTest {
     [Fact]
     public async Task TestRetriesServerErrorsWithBackoff() {
         Int32 attempts = 0;
-        List<TimeSpan> delays = new();
+        List<TimeSpan> delays = [];
 
         String result = await TelegramRetry.ExecuteAsync<String>(
             _ => {

@@ -17,7 +17,6 @@ public sealed class SettingsProvider : ISettingsProvider {
 
     private readonly String _filePath;
     private readonly Lock _lock = new();
-    private BotSettings? _settings;
 
     public SettingsProvider(String filePath = DefaultPath) {
         _filePath = filePath;
@@ -26,8 +25,8 @@ public sealed class SettingsProvider : ISettingsProvider {
     public BotSettings Current {
         get {
             lock (_lock) {
-                _settings ??= Load();
-                return _settings.Clone();
+                field ??= this.Load();
+                return field.Clone();
             }
         }
     }

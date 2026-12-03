@@ -40,7 +40,7 @@ public sealed class MessageQueryResponseDispatcher : IMessageQueryResponseDispat
 
         _requestQueue.Enqueue(
             message.From!.Id,
-            token => RespondToMessageQuery(message, token),
+            token => this.RespondToMessageQuery(message, token),
             cancellationToken);
     }
 
@@ -80,7 +80,7 @@ public sealed class MessageQueryResponseDispatcher : IMessageQueryResponseDispat
                     cancellationToken: cancellationToken);
             }
         } catch (ValueException err) {
-            errorMessage = GetWrongSyntaxResult(expression, err.Message);
+            errorMessage = this.GetWrongSyntaxResult(expression, err.Message);
         } catch (OperationCanceledException) {
             logger.Debug($"Cancelled message from {senderId}, expression: {expression}");
         } catch (RequestException err) {

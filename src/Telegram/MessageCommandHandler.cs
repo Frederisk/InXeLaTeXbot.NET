@@ -41,7 +41,7 @@ public sealed class MessageCommandHandler {
         _userOptionsManager = userOptionsManager;
         _preambleManager = preambleManager;
         _messageQueryResponseDispatcher = messageQueryResponseDispatcher;
-        BotUsername = botUsername;
+        this.BotUsername = botUsername;
     }
 
     /// <summary>
@@ -50,9 +50,7 @@ public sealed class MessageCommandHandler {
     /// </summary>
     public String? BotUsername { get; set; }
 
-    public IReadOnlyCollection<Int64> UsersRequestedCustomPreambleRegistration {
-        get { return _usersRequestedCustomPreambleRegistration.Keys.ToList(); }
-    }
+    public IReadOnlyCollection<Int64> UsersRequestedCustomPreambleRegistration => _usersRequestedCustomPreambleRegistration.Keys.ToList();
 
     /// <summary>
     /// Returns <c>true</c> when the update was a command or an ignored slash command, so
@@ -63,7 +61,7 @@ public sealed class MessageCommandHandler {
             return false;
         }
 
-        String? command = ExtractCommand(text, BotUsername);
+        String? command = ExtractCommand(text, this.BotUsername);
         if (command is null) {
             if (text.StartsWith('/')) {
                 logger.Debug("Ignored an unknown command or a command addressed to another bot: " + text);
@@ -75,34 +73,34 @@ public sealed class MessageCommandHandler {
 
         switch (command) {
             case "start":
-                await OnStart(update, cancellationToken);
+                await this.OnStart(update, cancellationToken);
                 return true;
             case "abort":
-                await OnAbort(update, cancellationToken);
+                await this.OnAbort(update, cancellationToken);
                 return true;
             case "help":
-                await OnHelp(update, cancellationToken);
+                await this.OnHelp(update, cancellationToken);
                 return true;
             case "setcustompreamble":
-                await OnSetCustomPreamble(update, cancellationToken);
+                await this.OnSetCustomPreamble(update, cancellationToken);
                 return true;
             case "getmypreamble":
-                await OnGetMyPreamble(update, cancellationToken);
+                await this.OnGetMyPreamble(update, cancellationToken);
                 return true;
             case "getdefaultpreamble":
-                await OnGetDefaultPreamble(update, cancellationToken);
+                await this.OnGetDefaultPreamble(update, cancellationToken);
                 return true;
             case "setcodeincaptionon":
-                OnSetCodeInCaptionOn(update);
+                this.OnSetCodeInCaptionOn(update);
                 return true;
             case "setcodeincaptionoff":
-                OnSetCodeInCaptionOff(update);
+                this.OnSetCodeInCaptionOff(update);
                 return true;
             case "setdpi":
-                await OnSetDpi(update, cancellationToken);
+                await this.OnSetDpi(update, cancellationToken);
                 return true;
             case "setengine":
-                await OnSetEngine(update, cancellationToken);
+                await this.OnSetEngine(update, cancellationToken);
                 return true;
         }
 
@@ -115,7 +113,7 @@ public sealed class MessageCommandHandler {
         Int64 senderId = message.From!.Id;
         if (_usersRequestedCustomPreambleRegistration.ContainsKey(senderId)) {
             logger.Debug("Filtered preamble text message");
-            await OnPreambleArrived(update, cancellationToken);
+            await this.OnPreambleArrived(update, cancellationToken);
             return;
         }
 
@@ -256,7 +254,7 @@ public sealed class MessageCommandHandler {
                 throw new ValueException("Incorrect dpi value");
             }
 
-            if (dpi < 100 || dpi > 1000) {
+            if (dpi is < 100 or > 1000) {
                 throw new ValueException("Incorrect dpi value");
             }
 

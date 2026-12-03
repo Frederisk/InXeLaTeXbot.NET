@@ -18,8 +18,8 @@ internal static class IntegrationTestRequirements {
         }
 
         String[] extensions = OperatingSystem.IsWindows()
-            ? new[] { "", ".exe", ".cmd", ".bat" }
-            : new[] { "" };
+            ? ["", ".exe", ".cmd", ".bat"]
+            : [""];
 
         foreach (String directory in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)) {
             foreach (String extension in extensions) {
@@ -57,7 +57,7 @@ public sealed class RequiresCommandsFactAttribute : FactAttribute {
         String? missing = commands.FirstOrDefault(
             command => !IntegrationTestRequirements.IsCommandAvailable(command));
         if (missing is not null) {
-            Skip = $"{IntegrationTestRequirements.GetDisplayName(missing)} is not installed or is not on PATH.";
+            this.Skip = $"{IntegrationTestRequirements.GetDisplayName(missing)} is not installed or is not on PATH.";
         }
     }
 }

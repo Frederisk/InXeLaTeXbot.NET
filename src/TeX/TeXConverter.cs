@@ -17,8 +17,7 @@ public sealed class TeXConverter : ITeXConverter {
     // Windows system variables that TeX Live and Ghostscript need in order to load their
     // DLLs, locate the registry and create temporary files.
     // Declared before SAFE_ENV because static field initializers run in textual order.
-    private static readonly String[] windows_system_environment_variables = new[]
-    {
+    private static readonly String[] windows_system_environment_variables = [
         "SystemRoot",
         "SystemDrive",
         "windir",
@@ -38,15 +37,15 @@ public sealed class TeXConverter : ITeXConverter {
         "NUMBER_OF_PROCESSORS",
         "PROCESSOR_ARCHITECTURE",
         "PROCESSOR_IDENTIFIER",
-        "PSModulePath",
-    };
+        "PSModulePath"
+    ];
 
     public static readonly IReadOnlyDictionary<String, String?> SAFE_ENV = BuildSafeEnv();
 
     // Verbatim copy of the Python shell-escape allow list.
-    private static readonly Int64[] shell_escape_allowed_user_ids = new Int64[] { 691216126 };
+    private static readonly Int64[] shell_escape_allowed_user_ids = [691216126];
 
-    private static IReadOnlyDictionary<String, String?> BuildSafeEnv() {
+    private static Dictionary<String, String?> BuildSafeEnv() {
         String userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         Dictionary<String, String?> environment = new() {
             ["PATH"] = Environment.GetEnvironmentVariable("PATH") ?? "/usr/local/bin:/usr/bin:/bin",
@@ -77,7 +76,7 @@ public sealed class TeXConverter : ITeXConverter {
             return userFonts + ":/usr/local/share/fonts//:/usr/share/fonts//";
         }
 
-        List<String> fontDirectories = new() { userFonts };
+        List<String> fontDirectories = [userFonts];
         String systemFonts = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
         if (!String.IsNullOrEmpty(systemFonts)) {
             fontDirectories.Add(systemFonts);
@@ -113,7 +112,7 @@ public sealed class TeXConverter : ITeXConverter {
         try {
             bbox = _processRunner.Run(
                 "gs",
-                new[] { "-dSAFER", "-q", "-dBATCH", "-dNOPAUSE", "-sDEVICE=bbox", pathToPdf },
+                ["-dSAFER", "-q", "-dBATCH", "-dNOPAUSE", "-sDEVICE=bbox", pathToPdf],
                 SAFE_ENV,
                 cancellationToken: cancellationToken);
         } catch (CalledProcessException) {
@@ -134,10 +133,10 @@ public sealed class TeXConverter : ITeXConverter {
 
         Double hpad = 0.25 * 72.27;  // 72 postscript points = 1 inch
         Double vpad = 0.1 * 72.27;
-        Double[] llc = new[] { (Double)bounds[0], (Double)bounds[1] };
+        Double[] llc = [bounds[0], bounds[1]];
         llc[0] -= hpad;
         llc[1] -= vpad;
-        Double[] ruc = new[] { (Double)bounds[2], (Double)bounds[3] };
+        Double[] ruc = [bounds[2], bounds[3]];
         ruc[0] += hpad;
         ruc[1] += vpad;
         Double sizeFactor = dpi / 72.27;
@@ -185,7 +184,7 @@ public sealed class TeXConverter : ITeXConverter {
         }
 
         String[] parts = output.Substring(colon + 1, newline - colon - 1)
-            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            .Split((Char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 4) {
             throw new FormatException("Bounding box has fewer than four values.");
         }
@@ -205,7 +204,7 @@ public sealed class TeXConverter : ITeXConverter {
         TeXEngine engine,
         Int64? userId = null,
         CancellationToken cancellationToken = default) {
-        List<String> cmd = new() { engine.CommandName() };
+        List<String> cmd = [engine.CommandName()];
 
         // Whitelist check (verbatim from the Python implementation).
         if (userId is not null && shell_escape_allowed_user_ids.Contains(userId.Value)) {
@@ -214,14 +213,13 @@ public sealed class TeXConverter : ITeXConverter {
             cmd.Add("-no-shell-escape");
         }
 
-        cmd.AddRange(new[]
-        {
+        cmd.AddRange([
             "-interaction=nonstopmode",
             "-halt-on-error",
             "-output-directory",
             "build",
-            fileName,
-        });
+            fileName
+        ]);
 
         try {
             _processRunner.Run(
@@ -238,7 +236,7 @@ public sealed class TeXConverter : ITeXConverter {
                 Path.GetFileNameWithoutExtension(fileName) + ".log");
             String msg;
             try {
-                msg = GetError(File.ReadAllLines(logFile));
+                msg = this.GetError(File.ReadAllLines(logFile));
             } catch (Exception) {
                 msg = "LaTeX compilation failed and log could not be read.";
             }
@@ -256,7 +254,7 @@ public sealed class TeXConverter : ITeXConverter {
         try {
             bbox = _processRunner.Run(
                 "gs",
-                new[] { "-dSAFER", "-q", "-dBATCH", "-dNOPAUSE", "-sDEVICE=bbox", pdfFile },
+                ["-dSAFER", "-q", "-dBATCH", "-dNOPAUSE", "-sDEVICE=bbox", pdfFile],
                 SAFE_ENV,
                 cancellationToken: cancellationToken);
         } catch (CalledProcessException) {
@@ -273,8 +271,7 @@ public sealed class TeXConverter : ITeXConverter {
         try {
             _processRunner.Run(
                 "gs",
-                new[]
-                {
+                [
                     "-dSAFER",
                     "-o",
                     $"build/expression_file_cropped_{sessionId}.pdf",
@@ -282,8 +279,8 @@ public sealed class TeXConverter : ITeXConverter {
                     "-c",
                     $"[/CropBox [{bounds[0]} {bounds[1]} {bounds[2]} {bounds[3]}] /PAGES pdfmark",
                     "-f",
-                    pdfFile,
-                },
+                    pdfFile
+                ],
                 SAFE_ENV,
                 cancellationToken: cancellationToken);
         } catch (CalledProcessException) {
@@ -298,8 +295,7 @@ public sealed class TeXConverter : ITeXConverter {
         CancellationToken cancellationToken = default) {
         _processRunner.Run(
             "gs",
-            new[]
-            {
+            [
                 "-dSAFER",
                 "-o",
                 $"build/expression_{sessionId}.png",
@@ -310,8 +306,8 @@ public sealed class TeXConverter : ITeXConverter {
                 "-c",
                 $"<</Install {{{(Int64)bbox.TranslationX} {(Int64)bbox.TranslationY} translate}}>> setpagedevice",
                 "-f",
-                $"build/expression_file_{sessionId}.pdf",
-            },
+                $"build/expression_file_{sessionId}.pdf"
+            ],
             SAFE_ENV,
             cancellationToken: cancellationToken);
     }
@@ -345,13 +341,12 @@ public sealed class TeXConverter : ITeXConverter {
         TeXEngine engine = _userOptionsManager.GetEngineOption(userId);
 
         try {
-            CompileDocument(texPath, engine, userId, cancellationToken);
+            this.CompileDocument(texPath, engine, userId, cancellationToken);
 
             String pdfPath = $"build/expression_file_{sessionId}.pdf";
-            (Double Width, Double Height, Double TranslationX, Double TranslationY) bbox =
-                ExtractBoundingBox(dpi, pdfPath, cancellationToken);
+            (Double Width, Double Height, Double TranslationX, Double TranslationY) bbox = this.ExtractBoundingBox(dpi, pdfPath, cancellationToken);
             bbox = this.CorrectBoundingBoxAspectRatio(dpi, bbox);
-            ConvertPdfToPng(dpi, sessionId, bbox, cancellationToken);
+            this.ConvertPdfToPng(dpi, sessionId, bbox, cancellationToken);
 
             logger.Debug($"Generated image for {expression}");
 
@@ -359,7 +354,7 @@ public sealed class TeXConverter : ITeXConverter {
             MemoryStream imageBinaryStream = new(File.ReadAllBytes(pngPath));
 
             if (returnPdf) {
-                CropPdf(sessionId, cancellationToken);
+                this.CropPdf(sessionId, cancellationToken);
                 String croppedPdfPath = $"build/expression_file_cropped_{sessionId}.pdf";
                 MemoryStream pdfBinaryStream = new(File.ReadAllBytes(croppedPdfPath));
                 return (imageBinaryStream, pdfBinaryStream);

@@ -10,41 +10,43 @@ public enum TeXEngine {
 }
 
 public static class TeXEngineExtensions {
-    public static IReadOnlyList<TeXEngine> All { get; } = new[] {
+    public static IReadOnlyList<TeXEngine> All { get; } = [
         TeXEngine.XeLaTeX,
         TeXEngine.LuaLaTeX,
-        TeXEngine.PdfLaTeX,
-    };
+        TeXEngine.PdfLaTeX
+    ];
 
-    public static String CommandName(this TeXEngine engine) {
-        return engine switch {
-            TeXEngine.XeLaTeX => "xelatex",
-            TeXEngine.LuaLaTeX => "lualatex",
-            TeXEngine.PdfLaTeX => "pdflatex",
-            _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, null),
-        };
-    }
+    extension(TeXEngine engine) {
+        public String CommandName() {
+            return engine switch {
+                TeXEngine.XeLaTeX => "xelatex",
+                TeXEngine.LuaLaTeX => "lualatex",
+                TeXEngine.PdfLaTeX => "pdflatex",
+                _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, null),
+            };
+        }
 
-    public static String DisplayName(this TeXEngine engine) {
-        return engine switch {
-            TeXEngine.XeLaTeX => "XeLaTeX",
-            TeXEngine.LuaLaTeX => "LuaLaTeX",
-            TeXEngine.PdfLaTeX => "pdfLaTeX",
-            _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, null),
-        };
-    }
+        public String DisplayName() {
+            return engine switch {
+                TeXEngine.XeLaTeX => "XeLaTeX",
+                TeXEngine.LuaLaTeX => "LuaLaTeX",
+                TeXEngine.PdfLaTeX => "pdfLaTeX",
+                _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, null),
+            };
+        }
 
-    /// <summary>
-    /// Argument that stops the engine from writing a PDF during preamble validation.
-    /// XeTeX uses no-PDF mode, while pdfTeX and LuaTeX use draft mode.
-    /// </summary>
-    public static String NoOutputArgument(this TeXEngine engine) {
-        return engine switch {
-            TeXEngine.XeLaTeX => "-no-pdf",
-            TeXEngine.LuaLaTeX => "--draftmode",
-            TeXEngine.PdfLaTeX => "-draftmode",
-            _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, null),
-        };
+        /// <summary>
+        /// Argument that stops the engine from writing a PDF during preamble validation.
+        /// XeTeX uses no-PDF mode, while pdfTeX and LuaTeX use draft mode.
+        /// </summary>
+        public String NoOutputArgument() {
+            return engine switch {
+                TeXEngine.XeLaTeX => "-no-pdf",
+                TeXEngine.LuaLaTeX => "--draftmode",
+                TeXEngine.PdfLaTeX => "-draftmode",
+                _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, null),
+            };
+        }
     }
 
     public static Boolean TryParse(String? value, out TeXEngine engine) {

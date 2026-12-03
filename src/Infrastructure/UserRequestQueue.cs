@@ -53,7 +53,7 @@ public sealed class UserRequestQueue {
                 lane.Queue.Enqueue(new WorkItem(work, cancellation));
                 if (!lane.WorkerRunning) {
                     lane.WorkerRunning = true;
-                    _ = Task.Run(() => RunLaneSafelyAsync(userId, lane));
+                    _ = Task.Run(() => this.RunLaneSafelyAsync(userId, lane));
                 }
             }
         }
@@ -72,7 +72,7 @@ public sealed class UserRequestQueue {
 
     private async Task RunLaneSafelyAsync(Int64 userId, UserLane lane) {
         try {
-            await RunLaneAsync(userId, lane).ConfigureAwait(false);
+            await this.RunLaneAsync(userId, lane).ConfigureAwait(false);
         } catch (Exception err) {
             logger.Warn($"Request queue for user {userId} stopped unexpectedly: {err.Message}");
         }
@@ -157,14 +157,14 @@ public sealed class UserRequestQueue {
 
     private sealed class WorkItem {
         public WorkItem(Func<CancellationToken, Task> work, CancellationTokenSource cancellation) {
-            Work = work;
-            Cancellation = cancellation;
+            this.Work = work;
+            this.Cancellation = cancellation;
         }
 
         public Func<CancellationToken, Task> Work { get; }
 
         public CancellationTokenSource Cancellation { get; }
 
-        public CancellationToken Token => Cancellation.Token;
+        public CancellationToken Token => this.Cancellation.Token;
     }
 }

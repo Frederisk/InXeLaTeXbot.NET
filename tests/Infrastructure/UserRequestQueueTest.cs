@@ -22,7 +22,7 @@ public sealed class UserRequestQueueTest {
         await WaitUntilAsync(() => !executed.IsEmpty, TimeSpan.FromSeconds(5));
         await Task.Delay(400);
 
-        Assert.Equal(new Int32[] { 24 }, executed);
+        Assert.Equal([24], executed);
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public sealed class UserRequestQueueTest {
 
         await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        Assert.Equal(new Int32[] { 0, 1, 2, 3, 4 }, executed);
+        Assert.Equal([0, 1, 2, 3, 4], executed);
     }
 
     [Fact]

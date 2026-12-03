@@ -17,7 +17,7 @@ public sealed class UserOptionsManager : IUserOptionsManager {
     }
 
     public Int64 GetDpiOption(Int64 userId) {
-        return GetUserOptions(userId).Dpi ?? _settingsProvider.Current.DefaultDpi;
+        return this.GetUserOptions(userId).Dpi ?? _settingsProvider.Current.DefaultDpi;
     }
 
     public void SetDpiOption(Int64 userId, Int64 value) {
@@ -25,7 +25,7 @@ public sealed class UserOptionsManager : IUserOptionsManager {
     }
 
     public Boolean GetCodeInCaptionOption(Int64 userId) {
-        return GetUserOptions(userId).ShowCodeInCaption ?? _settingsProvider.Current.ShowCodeInCaptionByDefault;
+        return this.GetUserOptions(userId).ShowCodeInCaption ?? _settingsProvider.Current.ShowCodeInCaptionByDefault;
     }
 
     public void SetCodeInCaptionOption(Int64 userId, Boolean value) {
@@ -33,7 +33,7 @@ public sealed class UserOptionsManager : IUserOptionsManager {
     }
 
     public TeXEngine GetEngineOption(Int64 userId) {
-        return GetUserOptions(userId).Engine ?? _settingsProvider.Current.DefaultEngine;
+        return this.GetUserOptions(userId).Engine ?? _settingsProvider.Current.DefaultEngine;
     }
 
     public void SetEngineOption(Int64 userId, TeXEngine? engine) {

@@ -101,7 +101,7 @@ public sealed class TeXBot {
     }
 
     public void Launch() {
-        LaunchAsync().GetAwaiter().GetResult();
+        this.LaunchAsync().GetAwaiter().GetResult();
     }
 
     public async Task LaunchAsync(CancellationToken cancellationToken = default) {
@@ -145,7 +145,7 @@ public sealed class TeXBot {
             foreach (Update update in updates) {
                 offset = update.Id + 1;
                 try {
-                    await DispatchUpdate(update, token);
+                    await this.DispatchUpdate(update, token);
                 } catch (Exception err) {
                     logger.Warn("Uncaught exception while handling update: " + err.Message);
                 }
@@ -170,7 +170,7 @@ public sealed class TeXBot {
         }
 
         if (update.Type == UpdateType.InlineQuery && update.InlineQuery is not null) {
-            OnInlineQuery(update, cancellationToken);
+            this.OnInlineQuery(update, cancellationToken);
         }
     }
 

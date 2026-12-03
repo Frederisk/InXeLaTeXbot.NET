@@ -27,29 +27,29 @@ public sealed class UserDataStore : IUserDataStore {
 
     public IReadOnlyCollection<Int64> GetKnownUserIds() {
         lock (_lock) {
-            return LoadLocked().Keys.ToList();
+            return this.LoadLocked().Keys.ToList();
         }
     }
 
     public Boolean Contains(Int64 userId) {
         lock (_lock) {
-            return LoadLocked().ContainsKey(userId);
+            return this.LoadLocked().ContainsKey(userId);
         }
     }
 
     public UserRecord? Find(Int64 userId) {
         lock (_lock) {
-            return LoadLocked().TryGetValue(userId, out UserRecord? record) ? record.Clone() : null;
+            return this.LoadLocked().TryGetValue(userId, out UserRecord? record) ? record.Clone() : null;
         }
     }
 
     public UserRecord GetOrCreate(Int64 userId) {
         lock (_lock) {
-            Dictionary<Int64, UserRecord> users = LoadLocked();
+            Dictionary<Int64, UserRecord> users = this.LoadLocked();
             if (!users.TryGetValue(userId, out UserRecord? record)) {
                 record = new UserRecord();
                 users[userId] = record;
-                SaveLocked(users);
+                this.SaveLocked(users);
             }
 
             return record.Clone();
@@ -60,14 +60,14 @@ public sealed class UserDataStore : IUserDataStore {
         ArgumentNullException.ThrowIfNull(update);
 
         lock (_lock) {
-            Dictionary<Int64, UserRecord> users = LoadLocked();
+            Dictionary<Int64, UserRecord> users = this.LoadLocked();
             if (!users.TryGetValue(userId, out UserRecord? record)) {
                 record = new UserRecord();
                 users[userId] = record;
             }
 
             update(record);
-            SaveLocked(users);
+            this.SaveLocked(users);
         }
     }
 
@@ -75,12 +75,12 @@ public sealed class UserDataStore : IUserDataStore {
         ArgumentNullException.ThrowIfNull(records);
 
         lock (_lock) {
-            Dictionary<Int64, UserRecord> users = new();
+            Dictionary<Int64, UserRecord> users = [];
             foreach ((Int64 userId, UserRecord record) in records) {
                 users[userId] = record.Clone();
             }
 
-            SaveLocked(users);
+            this.SaveLocked(users);
         }
     }
 
@@ -92,13 +92,13 @@ public sealed class UserDataStore : IUserDataStore {
         XDocument? document = XmlFile.TryLoad(_filePath, out String? error);
         if (error is not null) {
             logger.Warn($"Could not read {_filePath}: {error}");
-            BackupCorruptFileLocked();
-            _users = new Dictionary<Int64, UserRecord>();
+            this.BackupCorruptFileLocked();
+            _users = [];
             return _users;
         }
 
         _users = document is null
-            ? new Dictionary<Int64, UserRecord>()
+            ? []
             : Parse(document);
         return _users;
     }
@@ -149,7 +149,7 @@ public sealed class UserDataStore : IUserDataStore {
     }
 
     private static Dictionary<Int64, UserRecord> Parse(XDocument document) {
-        Dictionary<Int64, UserRecord> users = new();
+        Dictionary<Int64, UserRecord> users = [];
         XElement? root = document.Root;
         if (root is null) {
             return users;

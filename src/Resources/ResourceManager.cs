@@ -18,7 +18,7 @@ public sealed class ResourceManager : IResourceManager {
     public String GetString(String stringId) {
         Dictionary<String, String> strings;
         lock (_lock) {
-            strings = _strings ??= LoadStrings();
+            strings = _strings ??= this.LoadStrings();
         }
 
         if (!strings.TryGetValue(stringId, out String? value)) {

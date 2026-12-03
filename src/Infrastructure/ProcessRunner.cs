@@ -9,8 +9,8 @@ namespace InXeLaTeXbot.Infrastructure;
 public sealed class CalledProcessException : Exception {
     public CalledProcessException(Int32 exitCode, String output)
         : base($"Command returned non-zero exit status {exitCode}.") {
-        ExitCode = exitCode;
-        Output = output;
+        this.ExitCode = exitCode;
+        this.Output = output;
     }
 
     public Int32 ExitCode { get; }
@@ -25,7 +25,7 @@ public sealed class CalledProcessException : Exception {
 public sealed class TimeoutExpiredException : Exception {
     public TimeoutExpiredException(TimeSpan timeout)
         : base($"Command timed out after {timeout.TotalSeconds} seconds.") {
-        Timeout = timeout;
+        this.Timeout = timeout;
     }
 
     public TimeSpan Timeout { get; }
@@ -113,10 +113,7 @@ public sealed class ProcessRunner : IProcessRunner {
 
         process.WaitForExit();
         Task.WaitAll(standardOutput, standardError);
-
-        if (cancellationToken.IsCancellationRequested) {
-            throw new OperationCanceledException(cancellationToken);
-        }
+        cancellationToken.ThrowIfCancellationRequested();
 
         // Python merged stderr into stdout; concatenating both streams reproduces the
         // information that the callers consume (Ghostscript writes the bbox to stderr).

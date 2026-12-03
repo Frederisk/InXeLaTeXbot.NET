@@ -29,7 +29,7 @@ public sealed class UserDataStoreTest : IDisposable {
         Assert.Equal(800, record.Dpi);
         Assert.True(record.ShowCodeInCaption);
         Assert.Equal(TeXEngine.LuaLaTeX, record.Engine);
-        Assert.Equal(new Int64[] { 115 }, reloaded.GetKnownUserIds());
+        Assert.Equal([115], reloaded.GetKnownUserIds());
         Assert.Empty(Directory.GetFiles(_directory, "*.tmp"));
     }
 

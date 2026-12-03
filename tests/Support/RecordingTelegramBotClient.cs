@@ -12,7 +12,7 @@ namespace InXeLaTeXbot.Tests.Support;
 /// requests is the equivalent of the Python tests spying on <c>bot.sendPhoto</c> etc.
 /// </summary>
 internal sealed class RecordingTelegramBotClient : ITelegramBotClient {
-    public List<Object> Requests { get; } = new();
+    public List<Object> Requests { get; } = [];
 
     public Func<Object, Object?> ResponseFactory { get; set; } = _ => null;
 
@@ -35,17 +35,17 @@ internal sealed class RecordingTelegramBotClient : ITelegramBotClient {
     }
 
     public IEnumerable<TRequest> FindRequests<TRequest>() {
-        return Requests.OfType<TRequest>();
+        return this.Requests.OfType<TRequest>();
     }
 
     public TRequest? FindLastRequest<TRequest>()
         where TRequest : class {
-        return Requests.OfType<TRequest>().LastOrDefault();
+        return this.Requests.OfType<TRequest>().LastOrDefault();
     }
 
     public Task<TResponse> SendRequest<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default) {
-        Requests.Add(request);
-        Object? response = ResponseFactory(request);
+        this.Requests.Add(request);
+        Object? response = this.ResponseFactory(request);
         if (response is TResponse typedResponse) {
             return Task.FromResult(typedResponse);
         }

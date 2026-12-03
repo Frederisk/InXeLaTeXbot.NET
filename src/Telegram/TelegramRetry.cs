@@ -17,11 +17,9 @@ public static class TelegramRetry {
         CancellationToken cancellationToken = default,
         Func<TimeSpan, CancellationToken, Task>? delay = null) {
         ArgumentNullException.ThrowIfNull(action);
-        if (maxAttempts < 1) {
-            throw new ArgumentOutOfRangeException(nameof(maxAttempts));
-        }
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxAttempts, 1);
 
-        delay ??= (wait, token) => Task.Delay(wait, token);
+        delay ??= Task.Delay;
 
         for (Int32 attempt = 1; ; attempt++) {
             try {
@@ -33,7 +31,7 @@ public static class TelegramRetry {
     }
 
     private static Boolean IsTransient(ApiRequestException err) {
-        return err.ErrorCode == 429 || err.ErrorCode >= 500;
+        return err.ErrorCode is 429 or >= 500;
     }
 
     private static TimeSpan GetDelay(ApiRequestException err, Int32 attempt) {

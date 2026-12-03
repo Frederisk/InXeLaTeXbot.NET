@@ -28,7 +28,7 @@ public sealed class InlineQueryResponseDispatcherTest {
 
     [Fact]
     public async Task TestRespondToInlineQuery() {
-        _bot.ResponseFactory = _ => new Message { Photo = new[] { new PhotoSize { FileId = "photo_id" } } };
+        _bot.ResponseFactory = _ => new Message { Photo = [new PhotoSize { FileId = "photo_id" }] };
         _texConverter
             .Setup(converter => converter.ConvertExpression(
                 It.IsAny<String>(),

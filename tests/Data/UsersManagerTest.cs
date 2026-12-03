@@ -23,7 +23,7 @@ public sealed class UsersManagerTest : IDisposable {
         _sut.AddUser(115);
         _sut.AddUser(116);
 
-        Assert.Equal(new Int64[] { 115, 116 }, _sut.GetKnownUsers().OrderBy(userId => userId));
+        Assert.Equal([115, 116], _sut.GetKnownUsers().OrderBy(userId => userId));
     }
 
     public void Dispose() {

@@ -18,9 +18,7 @@ public sealed class BroadcastService {
     private readonly SemaphoreSlim _executor;
 
     public BroadcastService(ITelegramBotClient bot, CancellationToken shutdownToken, Int32 maxConcurrency = 32) {
-        if (maxConcurrency < 1) {
-            throw new ArgumentOutOfRangeException(nameof(maxConcurrency));
-        }
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxConcurrency, 1);
 
         _bot = bot;
         _shutdownToken = shutdownToken;
@@ -44,7 +42,7 @@ public sealed class BroadcastService {
 
         List<Int64> users = userIds.ToList();
         List<Task<Int64>> sendTasks = users
-            .Select(userId => SendMessageToUserWithLimit(userId, message, parseMode))
+            .Select(userId => this.SendMessageToUserWithLimit(userId, message, parseMode))
             .ToList();
 
         Int32 completed = 0;
@@ -68,7 +66,7 @@ public sealed class BroadcastService {
     private async Task<Int64> SendMessageToUserWithLimit(Int64 userId, String message, ParseMode? parseMode) {
         await _executor.WaitAsync(_shutdownToken);
         try {
-            return await SendMessageToUser(userId, message, parseMode);
+            return await this.SendMessageToUser(userId, message, parseMode);
         } finally {
             _executor.Release();
         }

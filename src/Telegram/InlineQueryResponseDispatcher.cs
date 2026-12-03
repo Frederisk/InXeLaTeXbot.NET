@@ -18,7 +18,7 @@ namespace InXeLaTeXbot.Telegram;
 /// Handles inline queries: renders the expression, uploads the image to the dev-null chat
 /// and answers with a cached photo. Obsolete queries are dropped when a newer query arrives.
 /// </summary>
-public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatcher {
+public sealed partial class InlineQueryResponseDispatcher : IInlineQueryResponseDispatcher {
     private static readonly LoggingServer logger = LoggingServer.GetInstance();
 
     private readonly ITelegramBotClient _bot;
@@ -53,7 +53,7 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
 
         _requestQueue.Enqueue(
             inlineQuery.From.Id,
-            token => RespondToInlineQuery(inlineQuery, token),
+            token => this.RespondToInlineQuery(inlineQuery, token),
             cancellationToken);
     }
 
@@ -62,9 +62,9 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
         String queryId = inlineQuery.Id;
         String expression = inlineQuery.Query ?? String.Empty;
 
-        expression = ProcessMultilineComments(senderId, expression);
+        expression = this.ProcessMultilineComments(senderId, expression);
 
-        String caption = GenerateCaption(senderId, expression);
+        String caption = this.GenerateCaption(senderId, expression);
 
         InlineQueryResult? result = null;
         try {
@@ -74,7 +74,7 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
                 queryId + "_" + senderId,
                 cancellationToken: cancellationToken);
             using (expressionPngFileStream) {
-                result = await UploadImage(
+                result = await this.UploadImage(
                     expressionPngFileStream,
                     expression,
                     caption,
@@ -82,7 +82,7 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
                     cancellationToken);
             }
         } catch (ValueException err) {
-            result = GetWrongSyntaxResult(expression, err.Message);
+            result = this.GetWrongSyntaxResult(expression, err.Message);
         } catch (OperationCanceledException) {
             logger.Debug($"Cancelled inline query from {senderId}, expression: {expression}");
         } catch (RequestException err) {
@@ -162,9 +162,9 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
             return expression;
         }
 
-        expression = Regex.Replace(expression, @"^%\*", @"\iffalse inlatexbot", RegexOptions.Multiline);
+        expression = BotCommentsBeginRegex().Replace(expression, @"\iffalse inlatexbot");
 
-        return Regex.Replace(expression, @"\*%", @"inlatexbot \fi", RegexOptions.Multiline);
+        return BotCommentsEndRegex().Replace(expression, @"inlatexbot \fi");
     }
 
     public String GenerateCaption(Int64 senderId, String expression) {
@@ -176,7 +176,7 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
         // searching for comments, which are then only included
         const String regex = @"^%( *\S+.*?)$|\\iffalse inlatexbot\n(.+?)inlatexbot \\fi";
 
-        MatchCollection groups = Regex.Matches(expression, regex, RegexOptions.Multiline | RegexOptions.Singleline);
+        MatchCollection groups = TexCommentsBlockRegex().Matches(expression);
 
         if (groups.Count == 0) {
             return String.Empty;
@@ -191,4 +191,11 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
 
         return caption.ToString()[..^1];
     }
+
+    [GeneratedRegex(@"^%\*", RegexOptions.Multiline)]
+    private static partial Regex BotCommentsBeginRegex();
+    [GeneratedRegex(@"\*%", RegexOptions.Multiline)]
+    private static partial Regex BotCommentsEndRegex();
+    [GeneratedRegex(@"^%( *\S+.*?)$|\\iffalse inlatexbot\n(.+?)inlatexbot \\fi", RegexOptions.Multiline | RegexOptions.Singleline)]
+    private static partial Regex TexCommentsBlockRegex();
 }

@@ -17,10 +17,10 @@ public sealed class UserRecord {
 
     public UserRecord Clone() {
         return new UserRecord {
-            Preamble = Preamble,
-            Dpi = Dpi,
-            ShowCodeInCaption = ShowCodeInCaption,
-            Engine = Engine,
+            Preamble = this.Preamble,
+            Dpi = this.Dpi,
+            ShowCodeInCaption = this.ShowCodeInCaption,
+            Engine = this.Engine,
         };
     }
 }

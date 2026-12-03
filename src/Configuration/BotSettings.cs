@@ -30,12 +30,12 @@ public sealed class BotSettings {
 
     public BotSettings Clone() {
         return new BotSettings {
-            DefaultEngine = DefaultEngine,
-            DefaultDpi = DefaultDpi,
-            ShowCodeInCaptionByDefault = ShowCodeInCaptionByDefault,
-            MaxPreambleLength = MaxPreambleLength,
-            InlineQueryDebounceMilliseconds = InlineQueryDebounceMilliseconds,
-            MaxConcurrentCompilations = MaxConcurrentCompilations,
+            DefaultEngine = this.DefaultEngine,
+            DefaultDpi = this.DefaultDpi,
+            ShowCodeInCaptionByDefault = this.ShowCodeInCaptionByDefault,
+            MaxPreambleLength = this.MaxPreambleLength,
+            InlineQueryDebounceMilliseconds = this.InlineQueryDebounceMilliseconds,
+            MaxConcurrentCompilations = this.MaxConcurrentCompilations,
         };
     }
 }
