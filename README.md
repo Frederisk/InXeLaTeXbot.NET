@@ -10,8 +10,6 @@ InXeLaTeXbot-dotnet/
   resources/               # copies of the Python resources + JSON data stores
   pkl/                     # converted JSON copies of the legacy pickle databases
   tools/                   # convert_pkl_to_json.py (pickle -> JSON)
-  setup.ps1, launch.ps1    # counterparts of the Python scripts
-  NOTES.md                 # decisions, known issues, remaining doubts
 ```
 
 ## Requirements
@@ -22,13 +20,20 @@ InXeLaTeXbot-dotnet/
 
 ## Run
 
+Set the `BOT_TOKEN` and `GROUP_ID` environment variables, then run:
+
 ```sh
 dotnet run --project src/InXeLaTeXbot.csproj --configuration Release
 ```
 
-`launch.ps1` must be executed from `InXeLaTeXbot-dotnet` because all resource paths
+The bot must be started from the repository root because all resource paths
 (`resources/...`, `build/`, `log/`) are relative to the working directory, exactly as in
 the Python project.
+
+No manual setup step is required. On startup the bot creates `resources/`, `build/` and
+`log/` when they are missing, seeds empty `options.json`, `preambles.json` and
+`users.json` databases, and fails with a clear message when `BOT_TOKEN`/`GROUP_ID` are
+missing or when the static resource files are not present.
 
 ## Test
 
@@ -51,4 +56,5 @@ python InXeLaTeXbot-dotnet/tools/convert_pkl_to_json.py
 
 The script writes `pkl/*.json` and refreshes the runtime JSON files in `resources/`.
 The runtime databases and converted copies are git-ignored because they contain Telegram
-user data; `setup.ps1` and the test bootstrap recreate empty `{}` files when needed.
+user data; the bot and the test bootstrap create empty `{}` files automatically when they
+are missing.
