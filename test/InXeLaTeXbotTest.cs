@@ -25,7 +25,8 @@ public sealed class InXeLaTeXbotTest {
             userOptionsManager: _userOptionsManager.Object,
             preambleManager: _preambleManager.Object,
             inlineQueryResponseDispatcher: _inlineQueryResponseDispatcher.Object,
-            messageQueryResponseDispatcher: _messageQueryResponseDispatcher.Object);
+            messageQueryResponseDispatcher: _messageQueryResponseDispatcher.Object,
+            botUsername: "InXeLaTeXbot");
     }
 
     [Fact]
@@ -72,6 +73,36 @@ public sealed class InXeLaTeXbotTest {
         Assert.Contains(
             _bot.FindRequests<SendMessageRequest>(),
             request => request.Text == "DPI was set to 600.");
+    }
+
+    [Fact]
+    public async Task TestCommandForAnotherBotIsIgnored() {
+        await _sut.DispatchUpdate(
+            TestEnvironment.CreateMessageUpdate(115, "/setdpi@OtherBot 600"));
+
+        _userOptionsManager.Verify(
+            manager => manager.SetDpiOption(It.IsAny<Int64>(), It.IsAny<Int64>()),
+            Times.Never);
+        _messageQueryResponseDispatcher.Verify(
+            dispatcher => dispatcher.DispatchMessageQueryResponse(It.IsAny<Message>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task TestCommandUsernameIsCaseInsensitive() {
+        await _sut.DispatchUpdate(
+            TestEnvironment.CreateMessageUpdate(115, "/setdpi@inxelatexbot 500"));
+
+        _userOptionsManager.Verify(manager => manager.SetDpiOption(115, 500), Times.Once);
+    }
+
+    [Fact]
+    public async Task TestUnknownCommandIsNotRendered() {
+        await _sut.DispatchUpdate(TestEnvironment.CreateMessageUpdate(115, "/unknown"));
+
+        _messageQueryResponseDispatcher.Verify(
+            dispatcher => dispatcher.DispatchMessageQueryResponse(It.IsAny<Message>()),
+            Times.Never);
     }
 
     [Fact]

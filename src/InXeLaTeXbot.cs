@@ -29,6 +29,7 @@ public sealed class InXeLaTeXbot {
     private readonly HashSet<Int64> _usersRequestedCustomPreambleRegistration = new();
     private readonly SemaphoreSlim _executor = new(32, 32);
     private readonly CancellationTokenSource _cancellationTokenSource = new();
+    private String? _botUsername;
 
     public InXeLaTeXbot(
         ITelegramBotClient bot,
@@ -41,10 +42,12 @@ public sealed class InXeLaTeXbot {
         IInlineQueryResponseDispatcher? inlineQueryResponseDispatcher = null,
         IMessageQueryResponseDispatcher? messageQueryResponseDispatcher = null,
         IUserDataStore? userDataStore = null,
-        ISettingsProvider? settingsProvider = null) {
+        ISettingsProvider? settingsProvider = null,
+        String? botUsername = null) {
         Directory.CreateDirectory("build");
 
         _bot = bot;
+        _botUsername = botUsername;
         _resourceManager = resourceManager ?? new ResourceManager();
         IUserDataStore resolvedUserDataStore = userDataStore ?? new UserDataStore();
         ISettingsProvider resolvedSettingsProvider = settingsProvider ?? new SettingsProvider();
@@ -98,6 +101,16 @@ public sealed class InXeLaTeXbot {
             CancellationTokenSource.CreateLinkedTokenSource(_cancellationTokenSource.Token, cancellationToken);
         CancellationToken token = linkedSource.Token;
 
+        if (String.IsNullOrEmpty(_botUsername)) {
+            try {
+                User me = await _bot.GetMe(token);
+                _botUsername = me.Username;
+                logger.Debug("Bot username: " + (_botUsername ?? "<unknown>"));
+            } catch (RequestException err) {
+                logger.Warn("Could not resolve the bot username: " + err.Message);
+            }
+        }
+
         Int32 offset = 0;
         while (!token.IsCancellationRequested) {
             Update[]? updates;
@@ -139,7 +152,12 @@ public sealed class InXeLaTeXbot {
 
     public async Task DispatchUpdate(Update update, CancellationToken cancellationToken = default) {
         if (update.Type == UpdateType.Message && update.Message is { } message && message.Text is not null) {
-            String? command = ExtractCommand(message.Text);
+            String? command = ExtractCommand(message.Text, _botUsername);
+            if (command is null && message.Text.StartsWith('/')) {
+                logger.Debug("Ignored an unknown command or a command addressed to another bot: " + message.Text);
+                return;
+            }
+
             switch (command) {
                 case "start":
                     await OnStart(update, cancellationToken);
@@ -171,6 +189,11 @@ public sealed class InXeLaTeXbot {
                 case "setengine":
                     await OnSetEngine(update, cancellationToken);
                     return;
+            }
+
+            if (command is not null) {
+                logger.Debug("Ignored unknown command: " + command);
+                return;
             }
 
             await DispatchTextMessage(update, cancellationToken);
@@ -489,7 +512,7 @@ public sealed class InXeLaTeXbot {
         return argument.Length == 0 ? null : argument;
     }
 
-    private static String? ExtractCommand(String text) {
+    private static String? ExtractCommand(String text, String? botUsername) {
         if (!text.StartsWith('/')) {
             return null;
         }
@@ -502,7 +525,12 @@ public sealed class InXeLaTeXbot {
         String commandText = text[1..end];
         Int32 atIndex = commandText.IndexOf('@');
         if (atIndex >= 0) {
+            String target = commandText[(atIndex + 1)..];
             commandText = commandText[..atIndex];
+            if (String.IsNullOrEmpty(target)
+                || !String.Equals(target, botUsername, StringComparison.OrdinalIgnoreCase)) {
+                return null;
+            }
         }
 
         return commandText.Length == 0 ? null : commandText.ToLowerInvariant();
