@@ -12,7 +12,7 @@
     "preamble_invalid":"An empty file with your preamble results in a compilation error. Check your code!",
     "preamble_timeout":"Preamble validation timed out after %d seconds.",
     "preamble_too_long":"Sorry, I can only accept preambles up to %d characters long.",
-    "latex_syntax_error":"Syntax error!",
+    "tex_syntax_error":"Syntax error!",
     "inline_query_too_long":"Syntax error. Your query may be too long!",
     "telegram_error":"Telegram error: ",
     "dpi_value_error":"The requested DPI value can't be used. Only integer values between 100 and 1000 are supported.",

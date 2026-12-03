@@ -6,12 +6,12 @@ using Telegram.Bot.Types;
 namespace InXeLaTeXbot.Tests;
 
 public sealed class MessageQueryResponseDispatcherTest {
-    private readonly Mock<ILatexConverter> _latexConverter = new();
+    private readonly Mock<ITeXConverter> _texConverter = new();
     private readonly RecordingTelegramBotClient _bot = new();
     private readonly MessageQueryResponseDispatcher _sut;
 
     public MessageQueryResponseDispatcherTest() {
-        _sut = new MessageQueryResponseDispatcher(_bot, _latexConverter.Object, new ResourceManager());
+        _sut = new MessageQueryResponseDispatcher(_bot, _texConverter.Object, new ResourceManager());
     }
 
     [Fact]
@@ -23,7 +23,7 @@ public sealed class MessageQueryResponseDispatcherTest {
             Text = "$x^2$",
         };
 
-        _latexConverter
+        _texConverter
             .Setup(converter => converter.ConvertExpression(
                 It.IsAny<String>(),
                 It.IsAny<Int64>(),

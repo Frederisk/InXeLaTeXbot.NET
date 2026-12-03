@@ -18,7 +18,7 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
     private static readonly LoggingServer logger = LoggingServer.GetInstance();
 
     private readonly ITelegramBotClient _bot;
-    private readonly ILatexConverter _latexConverter;
+    private readonly ITeXConverter _texConverter;
     private readonly IResourceManager _resourceManager;
     private readonly IUserOptionsManager _userOptionsManager;
     private readonly Int64 _devnullChatId;
@@ -26,12 +26,12 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
 
     public InlineQueryResponseDispatcher(
         ITelegramBotClient bot,
-        ILatexConverter latexConverter,
+        ITeXConverter texConverter,
         IResourceManager resourceManager,
         IUserOptionsManager userOptionsManager,
         Int64 devnullChatId) {
         _bot = bot;
-        _latexConverter = latexConverter;
+        _texConverter = texConverter;
         _resourceManager = resourceManager;
         _userOptionsManager = userOptionsManager;
         _devnullChatId = devnullChatId;
@@ -65,7 +65,7 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
 
         InlineQueryResult? result = null;
         try {
-            (MemoryStream expressionPngFileStream, _) = _latexConverter.ConvertExpression(
+            (MemoryStream expressionPngFileStream, _) = _texConverter.ConvertExpression(
                 expression,
                 senderId,
                 queryId + "_" + senderId);
@@ -102,18 +102,18 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
         return false;
     }
 
-    public InlineQueryResult GetWrongSyntaxResult(String query, String latexError) {
+    public InlineQueryResult GetWrongSyntaxResult(String query, String texError) {
         String errorMessage;
         if (query.Length >= 250) {
             logger.Debug("Query may be too long");
             errorMessage = _resourceManager.GetString("inline_query_too_long");
         } else {
             logger.Debug("Wrong syntax in the query");
-            errorMessage = _resourceManager.GetString("latex_syntax_error");
+            errorMessage = _resourceManager.GetString("tex_syntax_error");
         }
 
         return new InlineQueryResultArticle("0", errorMessage, new InputTextMessageContent(query)) {
-            Description = latexError,
+            Description = texError,
         };
     }
 

@@ -2,15 +2,15 @@ using Moq;
 
 namespace InXeLaTeXbot.Tests;
 
-public sealed class LatexConverterTest {
-    private readonly LatexConverter _sut;
+public sealed class TeXConverterTest {
+    private readonly TeXConverter _sut;
 
-    public LatexConverterTest() {
+    public TeXConverterTest() {
         Mock<IUserOptionsManager> userOptionsManager = new();
         userOptionsManager
             .Setup(manager => manager.GetDpiOption(It.IsAny<Int64>()))
             .Returns(720);
-        _sut = new LatexConverter(
+        _sut = new TeXConverter(
             new PreambleManager(new ResourceManager()),
             userOptionsManager.Object);
     }
@@ -30,27 +30,27 @@ public sealed class LatexConverterTest {
 
     [Fact]
     public void TestSafeEnvContainsPlatformEssentials() {
-        Assert.Equal("p", LatexConverter.SAFE_ENV["openout_any"]);
-        Assert.False(String.IsNullOrEmpty(LatexConverter.SAFE_ENV["PATH"]));
-        Assert.False(String.IsNullOrEmpty(LatexConverter.SAFE_ENV["HOME"]));
+        Assert.Equal("p", TeXConverter.SAFE_ENV["openout_any"]);
+        Assert.False(String.IsNullOrEmpty(TeXConverter.SAFE_ENV["PATH"]));
+        Assert.False(String.IsNullOrEmpty(TeXConverter.SAFE_ENV["HOME"]));
 
         if (OperatingSystem.IsWindows()) {
             // Regression guard for the Windows-compatible SAFE_ENV: xelatex/Ghostscript need
             // SystemRoot and TEMP, which the original Python environment did not provide.
-            Assert.True(LatexConverter.SAFE_ENV.ContainsKey("SystemRoot"));
-            Assert.False(String.IsNullOrEmpty(LatexConverter.SAFE_ENV["TEMP"]));
-            Assert.False(String.IsNullOrEmpty(LatexConverter.SAFE_ENV["OSFONTDIR"]));
+            Assert.True(TeXConverter.SAFE_ENV.ContainsKey("SystemRoot"));
+            Assert.False(String.IsNullOrEmpty(TeXConverter.SAFE_ENV["TEMP"]));
+            Assert.False(String.IsNullOrEmpty(TeXConverter.SAFE_ENV["OSFONTDIR"]));
         }
     }
 
     [Fact]
     [Trait("Category", "Integration")]
-    public void TestPdflatex() {
-        LoggingServer.GetInstance().Debug("Started pdflatex");
-        _sut.Pdflatex("resources/test/pdflatex.tex");
-        LoggingServer.GetInstance().Debug("Pdflatex finished");
+    public void TestCompileDocument() {
+        LoggingServer.GetInstance().Debug("Started compilation");
+        _sut.CompileDocument("resources/test/pdflatex.tex");
+        LoggingServer.GetInstance().Debug("Compilation finished");
 
-        ValueException err = Assert.Throws<ValueException>(() => _sut.Pdflatex("resources/test/pdflatexwerror.tex"));
+        ValueException err = Assert.Throws<ValueException>(() => _sut.CompileDocument("resources/test/pdflatexwerror.tex"));
         Assert.Equal("! Missing lol inserted\nasldkasdaskd;laskd;a\n", err.Message);
 
         foreach (String file in Directory.GetFiles("build", "pdflatex*")) {
@@ -60,11 +60,11 @@ public sealed class LatexConverterTest {
 
     [Fact]
     [Trait("Category", "Integration")]
-    public void TestPdflatexHangupHandling() {
+    public void TestCompileDocumentHangupHandling() {
         try {
-            ValueException err = Assert.Throws<ValueException>(() => _sut.Pdflatex("resources/test/pdflatex_hanging_file.tex"));
-            // The Python source raises "xelatex has likely hung up..." while the Python test
-            // still asserted "Pdflatex has likely hung up..."; this port asserts actual behaviour.
+            ValueException err = Assert.Throws<ValueException>(() => _sut.CompileDocument("resources/test/pdflatex_hanging_file.tex"));
+            // The Python source raises "xelatex has likely hung up..." while the original test
+            // still asserted a different message; this port asserts actual behaviour.
             Assert.Equal("xelatex has likely hung up and had to be killed. Congratulations!", err.Message);
         } finally {
             foreach (String file in Directory.GetFiles("build", "pdflatex_hanging_file*")) {

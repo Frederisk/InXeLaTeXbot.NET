@@ -35,7 +35,7 @@ public sealed class InXeLaTeXbot {
         IUserOptionsManager? userOptionsManager = null,
         IUsersManager? usersManager = null,
         IPreambleManager? preambleManager = null,
-        ILatexConverter? latexConverter = null,
+        ITeXConverter? texConverter = null,
         IInlineQueryResponseDispatcher? inlineQueryResponseDispatcher = null,
         IMessageQueryResponseDispatcher? messageQueryResponseDispatcher = null,
         IUserDataStore? userDataStore = null,
@@ -52,16 +52,16 @@ public sealed class InXeLaTeXbot {
             _resourceManager,
             resolvedUserDataStore,
             resolvedSettingsProvider);
-        ILatexConverter latexConverter1 = latexConverter ?? new LatexConverter(_preambleManager, _userOptionsManager);
+        ITeXConverter resolvedTexConverter = texConverter ?? new TeXConverter(_preambleManager, _userOptionsManager);
         _inlineQueryResponseDispatcher = inlineQueryResponseDispatcher
                                          ?? new InlineQueryResponseDispatcher(
                                              bot,
-                                             latexConverter1,
+                                             resolvedTexConverter,
                                              _resourceManager,
                                              _userOptionsManager,
                                              devnullChatId);
         _messageQueryResponseDispatcher = messageQueryResponseDispatcher
-                                          ?? new MessageQueryResponseDispatcher(bot, latexConverter1, _resourceManager);
+                                          ?? new MessageQueryResponseDispatcher(bot, resolvedTexConverter, _resourceManager);
 
         _messageFilters.Add(FilterPreamble);
         _messageFilters.Add(FilterExpression);

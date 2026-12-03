@@ -6,7 +6,7 @@ using Telegram.Bot.Types;
 namespace InXeLaTeXbot.Tests;
 
 public sealed class InlineQueryResponseDispatcherTest {
-    private readonly Mock<ILatexConverter> _latexConverter = new();
+    private readonly Mock<ITeXConverter> _texConverter = new();
     private readonly Mock<IUserOptionsManager> _userOptionsManager = new();
     private readonly RecordingTelegramBotClient _bot = new();
     private readonly InlineQueryResponseDispatcher _sut;
@@ -14,7 +14,7 @@ public sealed class InlineQueryResponseDispatcherTest {
     public InlineQueryResponseDispatcherTest() {
         _sut = new InlineQueryResponseDispatcher(
             _bot,
-            _latexConverter.Object,
+            _texConverter.Object,
             new ResourceManager(),
             _userOptionsManager.Object,
             -1);
@@ -23,7 +23,7 @@ public sealed class InlineQueryResponseDispatcherTest {
     [Fact]
     public async Task TestRespondToInlineQuery() {
         _bot.ResponseFactory = _ => new Message { Photo = new[] { new PhotoSize { FileId = "photo_id" } } };
-        _latexConverter
+        _texConverter
             .Setup(converter => converter.ConvertExpression(
                 It.IsAny<String>(),
                 It.IsAny<Int64>(),
@@ -49,7 +49,7 @@ public sealed class InlineQueryResponseDispatcherTest {
     [Fact]
     public async Task TestRespondToTwoConsequentInlineQueries() {
         _bot.ResponseFactory = _ => new Message { Photo = [new PhotoSize { FileId = "photo_id" }] };
-        _latexConverter
+        _texConverter
             .Setup(converter => converter.ConvertExpression(
                 It.IsAny<String>(),
                 It.IsAny<Int64>(),

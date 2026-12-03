@@ -4,7 +4,7 @@ namespace InXeLaTeXbot;
 /// Converts XeLaTeX expressions into PNG (and optionally cropped PDF) files by calling
 /// xelatex and Ghostscript, mirroring the Python implementation one-to-one.
 /// </summary>
-public sealed class LatexConverter : ILatexConverter {
+public sealed class TeXConverter : ITeXConverter {
     private static readonly LoggingServer logger = LoggingServer.GetInstance();
 
     // Windows system variables that TeX Live and Ghostscript need in order to load their
@@ -89,7 +89,7 @@ public sealed class LatexConverter : ILatexConverter {
     private readonly IUserOptionsManager _userOptionsManager;
     private readonly IProcessRunner _processRunner;
 
-    public LatexConverter(
+    public TeXConverter(
         IPreambleManager preambleManager,
         IUserOptionsManager userOptionsManager,
         IProcessRunner? processRunner = null) {
@@ -175,7 +175,7 @@ public sealed class LatexConverter : ILatexConverter {
         return "Unknown LaTeX compilation error";
     }
 
-    public void Pdflatex(String fileName, Int64? userId = null) {
+    public void CompileDocument(String fileName, Int64? userId = null) {
         List<String> cmd = new() { "xelatex" };
 
         // Whitelist check (verbatim from the Python implementation).
@@ -296,7 +296,7 @@ public sealed class LatexConverter : ILatexConverter {
         Int64 dpi = _userOptionsManager.GetDpiOption(userId);
 
         try {
-            Pdflatex(texPath, userId);
+            CompileDocument(texPath, userId);
 
             String pdfPath = $"build/expression_file_{sessionId}.pdf";
             (Double Width, Double Height, Double TranslationX, Double TranslationY) bbox = ExtractBoundingBox(dpi, pdfPath);

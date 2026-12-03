@@ -11,15 +11,15 @@ public sealed class MessageQueryResponseDispatcher : IMessageQueryResponseDispat
     private static readonly LoggingServer logger = LoggingServer.GetInstance();
 
     private readonly ITelegramBotClient _bot;
-    private readonly ILatexConverter _latexConverter;
+    private readonly ITeXConverter _texConverter;
     private readonly IResourceManager _resourceManager;
 
     public MessageQueryResponseDispatcher(
         ITelegramBotClient bot,
-        ILatexConverter latexConverter,
+        ITeXConverter texConverter,
         IResourceManager resourceManager) {
         _bot = bot;
-        _latexConverter = latexConverter;
+        _texConverter = texConverter;
         _resourceManager = resourceManager;
     }
 
@@ -39,7 +39,7 @@ public sealed class MessageQueryResponseDispatcher : IMessageQueryResponseDispat
 
         String? errorMessage = null;
         try {
-            (MemoryStream imageStream, MemoryStream? pdfStream) = _latexConverter.ConvertExpression(
+            (MemoryStream imageStream, MemoryStream? pdfStream) = _texConverter.ConvertExpression(
                 expression,
                 senderId,
                 messageId.ToString() + senderId.ToString(),
@@ -62,9 +62,9 @@ public sealed class MessageQueryResponseDispatcher : IMessageQueryResponseDispat
         }
     }
 
-    public String GetWrongSyntaxResult(String message, String latexError) {
+    public String GetWrongSyntaxResult(String message, String texError) {
         logger.Debug("Wrong syntax in the message");
-        String errorMessage = _resourceManager.GetString("latex_syntax_error");
-        return errorMessage + "\n" + latexError;
+        String errorMessage = _resourceManager.GetString("tex_syntax_error");
+        return errorMessage + "\n" + texError;
     }
 }
