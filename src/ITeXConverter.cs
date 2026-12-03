@@ -1,6 +1,6 @@
 namespace InXeLaTeXbot;
 
-public interface ILatexConverter {
+public interface ITeXConverter {
     (Double Width, Double Height, Double TranslationX, Double TranslationY) ExtractBoundingBox(Int64 dpi, String pathToPdf);
 
     (Double Width, Double Height, Double TranslationX, Double TranslationY) CorrectBoundingBoxAspectRatio(
@@ -11,7 +11,7 @@ public interface ILatexConverter {
 
     String GetError(IReadOnlyList<String> log);
 
-    void Pdflatex(String fileName, Int64? userId = null);
+    void CompileDocument(String fileName, Int64? userId = null);
 
     void CropPdf(String sessionId);
 
