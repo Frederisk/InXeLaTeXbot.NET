@@ -16,18 +16,30 @@ internal static class XmlFile {
             Directory.CreateDirectory(directory);
         }
 
-        String temporaryPath = fullPath + ".tmp";
+        String temporaryPath = $"{fullPath}.{Guid.NewGuid():N}.tmp";
         XmlWriterSettings settings = new() {
             Encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
             Indent = true,
             NewLineChars = Environment.NewLine,
         };
 
-        using (XmlWriter writer = XmlWriter.Create(temporaryPath, settings)) {
-            document.Save(writer);
-        }
+        try {
+            using (XmlWriter writer = XmlWriter.Create(temporaryPath, settings)) {
+                document.Save(writer);
+            }
 
-        File.Move(temporaryPath, fullPath, overwrite: true);
+            File.Move(temporaryPath, fullPath, overwrite: true);
+        } catch {
+            try {
+                if (File.Exists(temporaryPath)) {
+                    File.Delete(temporaryPath);
+                }
+            } catch (Exception err) when (err is IOException or UnauthorizedAccessException) {
+                // Best effort cleanup; the original exception is more useful.
+            }
+
+            throw;
+        }
     }
 
     public static XDocument? TryLoad(String filePath, out String? error) {

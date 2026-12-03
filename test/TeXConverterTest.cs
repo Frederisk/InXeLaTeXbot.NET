@@ -134,6 +134,64 @@ public sealed class TeXConverterTest {
     }
 
     [Fact]
+    public void TestExtractBoundingBoxParsesGhostscriptOutput() {
+        TeXConverter sut = CreateConverter(CreateProcessRunner("%%BoundingBox: 0 0 100 200\n"));
+
+        (Double Width, Double Height, Double TranslationX, Double TranslationY) bbox =
+            sut.ExtractBoundingBox(72, "x.pdf");
+
+        Double sizeFactor = 72.0 / 72.27;
+        Assert.Equal(136.135 * sizeFactor, bbox.Width, 3);
+        Assert.Equal(214.454 * sizeFactor, bbox.Height, 3);
+        Assert.Equal(18.0675, bbox.TranslationX, 4);
+        Assert.Equal(7.227, bbox.TranslationY, 3);
+    }
+
+    [Fact]
+    public void TestExtractBoundingBoxRejectsMalformedOutput() {
+        TeXConverter sut = CreateConverter(CreateProcessRunner("garbage"));
+
+        Assert.Throws<ValueException>(() => sut.ExtractBoundingBox(72, "x.pdf"));
+    }
+
+    [Fact]
+    public void TestExtractBoundingBoxRejectsTooFewValues() {
+        TeXConverter sut = CreateConverter(CreateProcessRunner("%%BoundingBox: 1 2\n"));
+
+        Assert.Throws<ValueException>(() => sut.ExtractBoundingBox(72, "x.pdf"));
+    }
+
+    [Fact]
+    public void TestExtractBoundingBoxRejectsEmptyExpression() {
+        TeXConverter sut = CreateConverter(CreateProcessRunner("%%BoundingBox: 0 0 0 0\n"));
+
+        Assert.Throws<ValueException>(() => sut.ExtractBoundingBox(72, "x.pdf"));
+    }
+
+    [Fact]
+    public void TestCropPdfRejectsMalformedOutput() {
+        TeXConverter sut = CreateConverter(CreateProcessRunner("garbage"));
+
+        Assert.Throws<ValueException>(() => sut.CropPdf("id"));
+    }
+
+    [Fact]
+    public void TestCropPdfWrapsGhostscriptFailure() {
+        Mock<IProcessRunner> processRunner = new();
+        processRunner
+            .Setup(runner => runner.Run(
+                It.IsAny<String>(),
+                It.IsAny<IReadOnlyList<String>>(),
+                It.IsAny<IReadOnlyDictionary<String, String?>?>(),
+                It.IsAny<TimeSpan?>(),
+                It.IsAny<Boolean>()))
+            .Throws(new CalledProcessException(1, String.Empty));
+        TeXConverter sut = CreateConverter(processRunner);
+
+        Assert.Throws<ValueException>(() => sut.CropPdf("id"));
+    }
+
+    [Fact]
     [Trait("Category", "Integration")]
     public void TestConvertExpressionToPng() {
         Byte[] binaryData = _sut.ConvertExpression("$x^2$", 115, "id").ImageBinaryStream.ToArray();
@@ -187,5 +245,26 @@ public sealed class TeXConverterTest {
         Byte[] pdfBinaryData = _sut.ConvertExpression("lol", 115, "id", true).PdfBinaryStream!.ToArray();
         Byte[] correctBinaryData = File.ReadAllBytes("resources/test/cropped.pdf");
         Assert.InRange(pdfBinaryData.Length, correctBinaryData.Length - 50, correctBinaryData.Length + 50);
+    }
+
+    private static Mock<IProcessRunner> CreateProcessRunner(String output) {
+        Mock<IProcessRunner> processRunner = new();
+        processRunner
+            .Setup(runner => runner.Run(
+                It.IsAny<String>(),
+                It.IsAny<IReadOnlyList<String>>(),
+                It.IsAny<IReadOnlyDictionary<String, String?>?>(),
+                It.IsAny<TimeSpan?>(),
+                It.IsAny<Boolean>()))
+            .Returns(output);
+        return processRunner;
+    }
+
+    private static TeXConverter CreateConverter(Mock<IProcessRunner> processRunner) {
+        Mock<IUserOptionsManager> userOptionsManager = new();
+        return new TeXConverter(
+            new PreambleManager(new ResourceManager()),
+            userOptionsManager.Object,
+            processRunner.Object);
     }
 }

@@ -96,11 +96,17 @@ public sealed class PreambleManager : IPreambleManager {
             logger.Warn(msg);
             return (false, msg);
         } catch (CalledProcessException) {
-            String[] lines = File.ReadAllLines(logPath);
-            String? error = GetError(lines);
-            // The Python code sliced the result of getError(...), which raised TypeError when
-            // the log contained no "! " line. Fall back to the generic message instead.
-            String msg = error is null ? String.Empty : error[..^1];
+            String msg = String.Empty;
+            try {
+                String[] lines = File.ReadAllLines(logPath);
+                String? error = GetError(lines);
+                // The Python code sliced the result of getError(...), which raised TypeError when
+                // the log contained no "! " line. Fall back to the generic message instead.
+                msg = error is null ? String.Empty : error[..^1];
+            } catch (Exception err) when (err is IOException or UnauthorizedAccessException) {
+                logger.Warn($"Could not read the preamble validation log {logPath}: {err.Message}");
+            }
+
             logger.Debug(msg);
             String errorMessage = msg.Length == 0
                 ? _resourceManager.GetString("preamble_invalid")
@@ -113,8 +119,12 @@ public sealed class PreambleManager : IPreambleManager {
             logger.Debug(msg);
             return (false, msg);
         } finally {
-            foreach (String file in Directory.GetFiles("./build", validationName + ".*")) {
-                File.Delete(file);
+            try {
+                foreach (String file in Directory.GetFiles("./build", validationName + ".*")) {
+                    File.Delete(file);
+                }
+            } catch (Exception err) when (err is IOException or UnauthorizedAccessException) {
+                logger.Warn($"Could not delete the preamble validation files: {err.Message}");
             }
         }
     }

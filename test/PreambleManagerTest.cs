@@ -166,6 +166,23 @@ public sealed class PreambleManagerTest : IDisposable {
         Assert.Equal(_resourceManager.GetString("preamble_invalid"), message);
     }
 
+    [Fact]
+    public void TestValidatePreambleWithoutLogFileDoesNotThrow() {
+        _processRunner
+            .Setup(runner => runner.Run(
+                It.IsAny<String>(),
+                It.IsAny<IReadOnlyList<String>>(),
+                It.IsAny<IReadOnlyDictionary<String, String?>?>(),
+                It.IsAny<TimeSpan?>(),
+                It.IsAny<Boolean>()))
+            .Throws(new CalledProcessException(1, String.Empty));
+
+        (Boolean valid, String message) = _sut.ValidatePreamble(_sut.GetDefaultPreamble(), TeXEngine.XeLaTeX);
+
+        Assert.False(valid);
+        Assert.Equal(_resourceManager.GetString("preamble_invalid"), message);
+    }
+
     public void Dispose() {
         if (File.Exists(_userDataFile)) {
             File.Delete(_userDataFile);
