@@ -135,8 +135,9 @@ under extreme load messages may be dropped rather than blocking request processi
 dotnet test InXeLaTeXbot.slnx --filter "Category!=Integration"
 ```
 
-Tests tagged `Integration` require the selected TeX engine, Ghostscript and the test
-resources under `resources/test/`.
+Tests tagged `Integration` call the real TeX engines and Ghostscript. A test is skipped when a
+required command is not on `PATH`, and it uses the small fixtures under `resources/test/`, so a
+fresh checkout does not need version-specific output files to pass.
 
 ## Converting legacy JSON databases
 

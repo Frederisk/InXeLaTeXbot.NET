@@ -28,7 +28,7 @@ public sealed class PreambleManagerTest : IDisposable {
         Assert.Throws<KeyNotFoundException>(() => _sut.GetPreambleFromDatabase(116));
     }
 
-    [Fact]
+    [RequiresCommandsFact("xelatex")]
     [Trait("Category", "Integration")]
     public void TestValidatePreamble() {
         PreambleManager sut = new(_resourceManager);
@@ -36,15 +36,18 @@ public sealed class PreambleManagerTest : IDisposable {
         Assert.Equal((true, String.Empty), sut.ValidatePreamble(sut.GetDefaultPreamble(), TeXEngine.XeLaTeX));
 
         String incorrectPreamble = @"\documentclass[12pt]{article}\usepackage{mathbb}";
-        Assert.Equal(
-            (false, _resourceManager.GetString("preamble_invalid") + "\n! LaTeX Error: File `mathbb.sty' not found.\n"),
-            sut.ValidatePreamble(incorrectPreamble, TeXEngine.XeLaTeX));
+        (Boolean valid, String message) = sut.ValidatePreamble(incorrectPreamble, TeXEngine.XeLaTeX);
+        Assert.False(valid);
+        Assert.StartsWith(_resourceManager.GetString("preamble_invalid"), message);
+        Assert.Contains("! ", message);
 
         String tooLongPreamble = new('x', (Int32)_settingsProvider.Current.MaxPreambleLength + 1);
-        String message = StringFormatting.Format(
+        String tooLongMessage = StringFormatting.Format(
             _resourceManager.GetString("preamble_too_long"),
             _settingsProvider.Current.MaxPreambleLength);
-        Assert.Equal((false, message), sut.ValidatePreamble(tooLongPreamble, TeXEngine.XeLaTeX));
+        Assert.Equal(
+            (false, tooLongMessage),
+            sut.ValidatePreamble(tooLongPreamble, TeXEngine.XeLaTeX));
     }
 
     [Theory]
