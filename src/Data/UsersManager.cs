@@ -4,12 +4,8 @@ namespace InXeLaTeXbot.Data;
 /// Manages the set of known users. Presence in the unified store is the only state kept
 /// for a user who has not customized anything.
 /// </summary>
-public sealed class UsersManager : IUsersManager {
-    private readonly IUserDataStore _userDataStore;
-
-    public UsersManager(IUserDataStore? userDataStore = null) {
-        _userDataStore = userDataStore ?? new UserDataStore();
-    }
+public sealed class UsersManager(IUserDataStore? userDataStore = null) : IUsersManager {
+    private readonly IUserDataStore _userDataStore = userDataStore ?? new UserDataStore();
 
     public IReadOnlyCollection<Int64> GetKnownUsers() {
         return _userDataStore.GetKnownUserIds();

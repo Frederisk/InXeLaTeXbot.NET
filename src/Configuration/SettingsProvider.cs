@@ -10,17 +10,12 @@ namespace InXeLaTeXbot.Configuration;
 /// Loads the bot-wide settings once and keeps them in memory. A missing or unreadable file
 /// falls back to <see cref="BotSettings"/> defaults so that the bot can still start.
 /// </summary>
-public sealed class SettingsProvider : ISettingsProvider {
+public sealed class SettingsProvider(String filePath = SettingsProvider.DefaultPath) : ISettingsProvider {
     public const String DefaultPath = "resources/settings.xml";
 
     private static readonly LoggingServer logger = LoggingServer.GetInstance();
 
-    private readonly String _filePath;
     private readonly Lock _lock = new();
-
-    public SettingsProvider(String filePath = DefaultPath) {
-        _filePath = filePath;
-    }
 
     public BotSettings Current {
         get {
@@ -40,9 +35,9 @@ public sealed class SettingsProvider : ISettingsProvider {
     }
 
     private BotSettings Load() {
-        XDocument? document = XmlFile.TryLoad(_filePath, out String? error);
+        XDocument? document = XmlFile.TryLoad(filePath, out String? error);
         if (error is not null) {
-            logger.Warn($"Could not read {_filePath}: {error}. Using default settings.");
+            logger.Warn($"Could not read {filePath}: {error}. Using default settings.");
             return new BotSettings();
         }
 

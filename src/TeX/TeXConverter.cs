@@ -11,7 +11,11 @@ namespace InXeLaTeXbot.TeX;
 /// Converts XeLaTeX expressions into PNG (and optionally cropped PDF) files by calling
 /// xelatex and Ghostscript, mirroring the Python implementation one-to-one.
 /// </summary>
-public sealed class TeXConverter : ITeXConverter {
+public sealed class TeXConverter(
+    IPreambleManager preambleManager,
+    IUserOptionsManager userOptionsManager,
+    IProcessRunner? processRunner = null)
+    : ITeXConverter {
     private static readonly LoggingServer logger = LoggingServer.GetInstance();
 
     // Windows system variables that TeX Live and Ghostscript need in order to load their
@@ -91,18 +95,7 @@ public sealed class TeXConverter : ITeXConverter {
     }
 
 
-    private readonly IPreambleManager _preambleManager;
-    private readonly IUserOptionsManager _userOptionsManager;
-    private readonly IProcessRunner _processRunner;
-
-    public TeXConverter(
-        IPreambleManager preambleManager,
-        IUserOptionsManager userOptionsManager,
-        IProcessRunner? processRunner = null) {
-        _preambleManager = preambleManager;
-        _userOptionsManager = userOptionsManager;
-        _processRunner = processRunner ?? new ProcessRunner();
-    }
+    private readonly IProcessRunner _processRunner = processRunner ?? new ProcessRunner();
 
     public (Double Width, Double Height, Double TranslationX, Double TranslationY) ExtractBoundingBox(
         Int64 dpi,
@@ -324,11 +317,11 @@ public sealed class TeXConverter : ITeXConverter {
         } else {
             String preamble;
             try {
-                preamble = _preambleManager.GetPreambleFromDatabase(userId);
+                preamble = preambleManager.GetPreambleFromDatabase(userId);
                 logger.Debug($"Preamble for userId {userId} found");
             } catch (KeyNotFoundException) {
                 logger.Debug($"Preamble for userId {userId} not found, using default preamble");
-                preamble = _preambleManager.GetDefaultPreamble();
+                preamble = preambleManager.GetDefaultPreamble();
             }
 
             fileString = preamble + "\n\\begin{document}\n" + expression + "\n\\end{document}";
@@ -337,8 +330,8 @@ public sealed class TeXConverter : ITeXConverter {
         String texPath = $"build/expression_file_{sessionId}.tex";
         File.WriteAllText(texPath, fileString);
 
-        Int64 dpi = _userOptionsManager.GetDpiOption(userId);
-        TeXEngine engine = _userOptionsManager.GetEngineOption(userId);
+        Int64 dpi = userOptionsManager.GetDpiOption(userId);
+        TeXEngine engine = userOptionsManager.GetEngineOption(userId);
 
         try {
             this.CompileDocument(texPath, engine, userId, cancellationToken);

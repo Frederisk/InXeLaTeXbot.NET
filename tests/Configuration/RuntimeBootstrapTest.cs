@@ -3,11 +3,7 @@ using InXeLaTeXbot.Configuration;
 namespace InXeLaTeXbot.Tests.Configuration;
 
 public sealed class RuntimeBootstrapTest : IDisposable {
-    private readonly String _rootDirectory;
-
-    public RuntimeBootstrapTest() {
-        _rootDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
-    }
+    private readonly String _rootDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
 
     [Fact]
     public void TestEnsureInitializedCreatesDirectoriesAndSettings() {

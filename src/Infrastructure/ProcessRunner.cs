@@ -95,8 +95,10 @@ public sealed class ProcessRunner : IProcessRunner {
             }
         });
 
-        Task<String> standardOutput = process.StandardOutput.ReadToEndAsync();
-        Task<String> standardError = process.StandardError.ReadToEndAsync();
+        // Forward the token: a cancelled request must abandon the pipe reads as well.
+        // The registration above has already killed the process when this fires.
+        Task<String> standardOutput = process.StandardOutput.ReadToEndAsync(cancellationToken);
+        Task<String> standardError = process.StandardError.ReadToEndAsync(cancellationToken);
 
         if (timeout is not null) {
             Int32 timeoutMilliseconds = (Int32)timeout.Value.TotalMilliseconds;
@@ -107,17 +109,23 @@ public sealed class ProcessRunner : IProcessRunner {
                     // The process already exited between the check and the kill.
                 }
 
+                // If the caller cancelled at the same moment the timeout elapsed, report
+                // the cancellation: callers handle it differently from a hang.
+                cancellationToken.ThrowIfCancellationRequested();
                 throw new TimeoutExpiredException(timeout.Value);
             }
         }
 
         process.WaitForExit();
-        Task.WaitAll(standardOutput, standardError);
+
+        // Check cancellation before consuming the reads: Task.WaitAll would wrap the
+        // cancellation in an AggregateException, which callers that catch
+        // OperationCanceledException would not recognise.
         cancellationToken.ThrowIfCancellationRequested();
 
         // Python merged stderr into stdout; concatenating both streams reproduces the
         // information that the callers consume (Ghostscript writes the bbox to stderr).
-        String output = standardOutput.Result + standardError.Result;
+        String output = standardOutput.GetAwaiter().GetResult() + standardError.GetAwaiter().GetResult();
 
         if (process.ExitCode != 0) {
             throw new CalledProcessException(process.ExitCode, output);

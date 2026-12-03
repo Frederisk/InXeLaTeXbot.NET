@@ -173,9 +173,7 @@ public sealed partial class InlineQueryResponseDispatcher : IInlineQueryResponse
             return expression[..Math.Min(4000, expression.Length)];
         }
 
-        // searching for comments, which are then only included
-        const String regex = @"^%( *\S+.*?)$|\\iffalse inlatexbot\n(.+?)inlatexbot \\fi";
-
+        // Searching for comments; only those are included in the caption.
         MatchCollection groups = TexCommentsBlockRegex().Matches(expression);
 
         if (groups.Count == 0) {

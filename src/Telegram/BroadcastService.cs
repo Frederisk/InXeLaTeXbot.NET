@@ -29,7 +29,16 @@ public sealed class BroadcastService {
         String message,
         IEnumerable<Int64> userIds,
         ParseMode? parseMode = ParseMode.Html,
-        Boolean force = false) {
+        Boolean force = false,
+        CancellationToken cancellationToken = default) {
+        ArgumentNullException.ThrowIfNull(userIds);
+
+        // Link the bot lifetime token with the per-call token so a broadcast can be
+        // aborted on demand without stopping the bot, and still stops on shutdown.
+        using CancellationTokenSource linkedSource =
+            CancellationTokenSource.CreateLinkedTokenSource(_shutdownToken, cancellationToken);
+        CancellationToken token = linkedSource.Token;
+
         if (!force) {
             Console.WriteLine(message);
             Console.Write("Are you sure? yes/[no]: ");
@@ -40,39 +49,67 @@ public sealed class BroadcastService {
             }
         }
 
+        token.ThrowIfCancellationRequested();
+
         List<Int64> users = userIds.ToList();
         List<Task<Int64>> sendTasks = users
-            .Select(userId => this.SendMessageToUserWithLimit(userId, message, parseMode))
+            .Select(userId => this.SendMessageToUserWithLimit(userId, message, parseMode, token))
             .ToList();
 
         Int32 completed = 0;
-        while (sendTasks.Count > 0) {
-            Task<Int64> finishedTask = await Task.WhenAny(sendTasks);
-            sendTasks.Remove(finishedTask);
-            Int64 userId = await finishedTask;
-            if (userId > 0) {
-                logger.Debug($"Broadcast message successfully for user {userId}");
-            } else {
-                logger.Debug($"Failed to broadcast message for user {-userId}");
+        try {
+            while (sendTasks.Count > 0) {
+                Task<Int64> finishedTask = await Task.WhenAny(sendTasks);
+                sendTasks.Remove(finishedTask);
+                Int64 userId = await finishedTask;
+                if (userId > 0) {
+                    logger.Debug($"Broadcast message successfully for user {userId}");
+                } else {
+                    logger.Debug($"Failed to broadcast message for user {-userId}");
+                }
+
+                completed++;
+                Console.Write($"\r{completed}/{users.Count}");
             }
 
-            completed++;
-            Console.Write($"\r{completed}/{users.Count}");
+            Console.WriteLine();
+        } catch (OperationCanceledException) when (token.IsCancellationRequested) {
+            Console.WriteLine();
+            logger.Warn($"Broadcast cancelled after {completed}/{users.Count} users.");
+            // Observe the still-pending sends so their cancellation does not surface as
+            // unobserved task exceptions, then report the cancellation to the caller.
+            await ObserveRemainingAsync(sendTasks);
+            throw;
         }
-
-        Console.WriteLine();
     }
 
-    private async Task<Int64> SendMessageToUserWithLimit(Int64 userId, String message, ParseMode? parseMode) {
-        await _executor.WaitAsync(_shutdownToken);
+    private static async Task ObserveRemainingAsync(IEnumerable<Task> tasks) {
         try {
-            return await this.SendMessageToUser(userId, message, parseMode);
+            await Task.WhenAll(tasks);
+        } catch (Exception err) {
+            // Expected for cancelled sends; logged so the original cancellation wins.
+            logger.Debug("A cancelled broadcast left an unfinished send behind: " + err.Message);
+        }
+    }
+
+    private async Task<Int64> SendMessageToUserWithLimit(
+        Int64 userId,
+        String message,
+        ParseMode? parseMode,
+        CancellationToken cancellationToken) {
+        await _executor.WaitAsync(cancellationToken);
+        try {
+            return await this.SendMessageToUser(userId, message, parseMode, cancellationToken);
         } finally {
             _executor.Release();
         }
     }
 
-    private async Task<Int64> SendMessageToUser(Int64 userId, String message, ParseMode? parseMode = ParseMode.Html) {
+    private async Task<Int64> SendMessageToUser(
+        Int64 userId,
+        String message,
+        ParseMode? parseMode = ParseMode.Html,
+        CancellationToken cancellationToken = default) {
         try {
             await TelegramRetry.ExecuteAsync(
                 token => _bot.SendMessage(
@@ -81,7 +118,7 @@ public sealed class BroadcastService {
                     parseMode: parseMode ?? ParseMode.None,
                     cancellationToken: token),
                 maxAttempts: 10,
-                cancellationToken: _shutdownToken);
+                cancellationToken: cancellationToken);
             return userId;
         } catch (RequestException err) {
             logger.Warn($"Could not broadcast message for {userId}, error: {err.Message}");

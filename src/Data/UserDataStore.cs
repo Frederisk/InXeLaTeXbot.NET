@@ -12,18 +12,13 @@ namespace InXeLaTeXbot.Data;
 /// document. The document is loaded once and kept in memory; every update is written
 /// atomically.
 /// </summary>
-public sealed class UserDataStore : IUserDataStore {
+public sealed class UserDataStore(String filePath = UserDataStore.DefaultPath) : IUserDataStore {
     public const String DefaultPath = "resources/users.xml";
 
     private static readonly LoggingServer logger = LoggingServer.GetInstance();
 
-    private readonly String _filePath;
     private readonly Lock _lock = new();
     private Dictionary<Int64, UserRecord>? _users;
-
-    public UserDataStore(String filePath = DefaultPath) {
-        _filePath = filePath;
-    }
 
     public IReadOnlyCollection<Int64> GetKnownUserIds() {
         lock (_lock) {
@@ -89,9 +84,9 @@ public sealed class UserDataStore : IUserDataStore {
             return _users;
         }
 
-        XDocument? document = XmlFile.TryLoad(_filePath, out String? error);
+        XDocument? document = XmlFile.TryLoad(filePath, out String? error);
         if (error is not null) {
-            logger.Warn($"Could not read {_filePath}: {error}");
+            logger.Warn($"Could not read {filePath}: {error}");
             this.BackupCorruptFileLocked();
             _users = [];
             return _users;
@@ -105,11 +100,11 @@ public sealed class UserDataStore : IUserDataStore {
 
     private void BackupCorruptFileLocked() {
         try {
-            String backupPath = $"{_filePath}.corrupt-{DateTime.Now:yyyyMMddHHmmss}";
-            File.Move(_filePath, backupPath, overwrite: true);
+            String backupPath = $"{filePath}.corrupt-{DateTime.Now:yyyyMMddHHmmss}";
+            File.Move(filePath, backupPath, overwrite: true);
             logger.Warn($"Backed up unreadable user database to {backupPath}");
         } catch (Exception err) when (err is IOException or UnauthorizedAccessException) {
-            logger.Warn($"Could not back up unreadable user database {_filePath}: {err.Message}");
+            logger.Warn($"Could not back up unreadable user database {filePath}: {err.Message}");
         }
     }
 
@@ -120,7 +115,7 @@ public sealed class UserDataStore : IUserDataStore {
                 "users",
                 users.OrderBy(pair => pair.Key).Select(pair => CreateUserElement(pair.Key, pair.Value))));
 
-        XmlFile.SaveAtomic(document, _filePath);
+        XmlFile.SaveAtomic(document, filePath);
         _users = users;
     }
 

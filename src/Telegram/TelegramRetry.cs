@@ -14,8 +14,8 @@ public static class TelegramRetry {
     public static async Task<T> ExecuteAsync<T>(
         Func<CancellationToken, Task<T>> action,
         Int32 maxAttempts = DefaultMaxAttempts,
-        CancellationToken cancellationToken = default,
-        Func<TimeSpan, CancellationToken, Task>? delay = null) {
+        Func<TimeSpan, CancellationToken, Task>? delay = null,
+        CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(action);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxAttempts, 1);
 

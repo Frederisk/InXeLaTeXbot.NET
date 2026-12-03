@@ -11,26 +11,19 @@ namespace InXeLaTeXbot.TeX;
 /// Stores user preambles and validates them by compiling a small test document with the
 /// selected TeX engine.
 /// </summary>
-public sealed class PreambleManager : IPreambleManager {
+public sealed class PreambleManager(
+    IResourceManager resourceManager,
+    IUserDataStore? userDataStore = null,
+    ISettingsProvider? settingsProvider = null,
+    IProcessRunner? processRunner = null)
+    : IPreambleManager {
     private static readonly LoggingServer logger = LoggingServer.GetInstance();
 
     public const Int32 PREAMBLE_VALIDATION_TIMEOUT = 60;
 
-    private readonly IResourceManager _resourceManager;
-    private readonly IUserDataStore _userDataStore;
-    private readonly ISettingsProvider _settingsProvider;
-    private readonly IProcessRunner _processRunner;
-
-    public PreambleManager(
-        IResourceManager resourceManager,
-        IUserDataStore? userDataStore = null,
-        ISettingsProvider? settingsProvider = null,
-        IProcessRunner? processRunner = null) {
-        _resourceManager = resourceManager;
-        _userDataStore = userDataStore ?? new UserDataStore();
-        _settingsProvider = settingsProvider ?? new SettingsProvider();
-        _processRunner = processRunner ?? new ProcessRunner();
-    }
+    private readonly IUserDataStore _userDataStore = userDataStore ?? new UserDataStore();
+    private readonly ISettingsProvider _settingsProvider = settingsProvider ?? new SettingsProvider();
+    private readonly IProcessRunner _processRunner = processRunner ?? new ProcessRunner();
 
     public String GetDefaultPreamble() {
         return File.ReadAllText("./resources/default_preamble.txt");
@@ -63,7 +56,7 @@ public sealed class PreambleManager : IPreambleManager {
         Int64 maxPreambleLength = _settingsProvider.Current.MaxPreambleLength;
         if (preamble.Length > maxPreambleLength) {
             return (false, StringFormatting.Format(
-                _resourceManager.GetString("preamble_too_long"),
+                resourceManager.GetString("preamble_too_long"),
                 maxPreambleLength));
         }
 
@@ -91,7 +84,7 @@ public sealed class PreambleManager : IPreambleManager {
             return (true, String.Empty);
         } catch (Win32Exception) {
             String msg = StringFormatting.Format(
-                _resourceManager.GetString("engine_not_found"),
+                resourceManager.GetString("engine_not_found"),
                 engine.DisplayName());
             logger.Warn(msg);
             return (false, msg);
@@ -109,12 +102,12 @@ public sealed class PreambleManager : IPreambleManager {
 
             logger.Debug(msg);
             String errorMessage = msg.Length == 0
-                ? _resourceManager.GetString("preamble_invalid")
-                : _resourceManager.GetString("preamble_invalid") + "\n" + msg;
+                ? resourceManager.GetString("preamble_invalid")
+                : resourceManager.GetString("preamble_invalid") + "\n" + msg;
             return (false, errorMessage);
         } catch (TimeoutExpiredException) {
             String msg = StringFormatting.Format(
-                _resourceManager.GetString("preamble_timeout"),
+                resourceManager.GetString("preamble_timeout"),
                 PREAMBLE_VALIDATION_TIMEOUT);
             logger.Debug(msg);
             return (false, msg);

@@ -16,39 +16,23 @@ namespace InXeLaTeXbot.Telegram;
 /// Handles slash commands and plain text messages. Owns the pending custom-preamble
 /// registration state.
 /// </summary>
-public sealed class MessageCommandHandler {
+public sealed class MessageCommandHandler(
+    ITelegramBotClient bot,
+    IResourceManager resourceManager,
+    IUsersManager usersManager,
+    IUserOptionsManager userOptionsManager,
+    IPreambleManager preambleManager,
+    IMessageQueryResponseDispatcher messageQueryResponseDispatcher,
+    String? botUsername = null) {
     private static readonly LoggingServer logger = LoggingServer.GetInstance();
 
-    private readonly ITelegramBotClient _bot;
-    private readonly IResourceManager _resourceManager;
-    private readonly IUsersManager _usersManager;
-    private readonly IUserOptionsManager _userOptionsManager;
-    private readonly IPreambleManager _preambleManager;
-    private readonly IMessageQueryResponseDispatcher _messageQueryResponseDispatcher;
     private readonly ConcurrentDictionary<Int64, Byte> _usersRequestedCustomPreambleRegistration = new();
-
-    public MessageCommandHandler(
-        ITelegramBotClient bot,
-        IResourceManager resourceManager,
-        IUsersManager usersManager,
-        IUserOptionsManager userOptionsManager,
-        IPreambleManager preambleManager,
-        IMessageQueryResponseDispatcher messageQueryResponseDispatcher,
-        String? botUsername = null) {
-        _bot = bot;
-        _resourceManager = resourceManager;
-        _usersManager = usersManager;
-        _userOptionsManager = userOptionsManager;
-        _preambleManager = preambleManager;
-        _messageQueryResponseDispatcher = messageQueryResponseDispatcher;
-        this.BotUsername = botUsername;
-    }
 
     /// <summary>
     /// Username resolved with <c>GetMe</c> at startup. When it is unknown, commands with
     /// an <c>@name</c> suffix are ignored.
     /// </summary>
-    public String? BotUsername { get; set; }
+    public String? BotUsername { get; set; } = botUsername;
 
     public IReadOnlyCollection<Int64> UsersRequestedCustomPreambleRegistration => _usersRequestedCustomPreambleRegistration.Keys.ToList();
 
@@ -117,26 +101,26 @@ public sealed class MessageCommandHandler {
             return;
         }
 
-        _messageQueryResponseDispatcher.DispatchMessageQueryResponse(message, cancellationToken);
+        messageQueryResponseDispatcher.DispatchMessageQueryResponse(message, cancellationToken);
     }
 
     public async Task OnStart(Update update, CancellationToken cancellationToken = default) {
         Message message = update.Message!;
         Int64 senderId = message.From!.Id;
-        if (!_usersManager.IsKnownUser(senderId)) {
-            _usersManager.AddUser(senderId);
+        if (!usersManager.IsKnownUser(senderId)) {
+            usersManager.AddUser(senderId);
             logger.Debug("Added a new user to database");
         }
 
         await message.ReplyText(
-            _bot,
-            _resourceManager.GetString("greeting_line_one"),
+            bot,
+            resourceManager.GetString("greeting_line_one"),
             cancellationToken: cancellationToken);
         using (FileStream f = File.OpenRead("resources/demo.png")) {
             await TelegramRetry.ExecuteAsync(
                 token => {
                     f.Position = 0;
-                    return _bot.SendPhoto(
+                    return bot.SendPhoto(
                         chatId: message.Chat.Id,
                         photo: new InputFileStream(f),
                         cancellationToken: token);
@@ -145,8 +129,8 @@ public sealed class MessageCommandHandler {
         }
 
         await message.ReplyText(
-            _bot,
-            _resourceManager.GetString("greeting_line_two"),
+            bot,
+            resourceManager.GetString("greeting_line_two"),
             cancellationToken: cancellationToken);
     }
 
@@ -155,13 +139,13 @@ public sealed class MessageCommandHandler {
         Int64 senderId = message.From!.Id;
         if (_usersRequestedCustomPreambleRegistration.TryRemove(senderId, out _)) {
             await message.ReplyText(
-                _bot,
-                _resourceManager.GetString("preamble_registration_aborted"),
+                bot,
+                resourceManager.GetString("preamble_registration_aborted"),
                 cancellationToken: cancellationToken);
         } else {
             await message.ReplyText(
-                _bot,
-                _resourceManager.GetString("nothing_to_abort"),
+                bot,
+                resourceManager.GetString("nothing_to_abort"),
                 cancellationToken: cancellationToken);
         }
     }
@@ -169,33 +153,33 @@ public sealed class MessageCommandHandler {
     public async Task OnHelp(Update update, CancellationToken cancellationToken = default) {
         Message message = update.Message!;
         String helpText = File.ReadAllText("resources/available_commands.html");
-        await message.ReplyText(_bot, helpText, ParseMode.Html, cancellationToken);
+        await message.ReplyText(bot, helpText, ParseMode.Html, cancellationToken);
     }
 
     public async Task OnGetMyPreamble(Update update, CancellationToken cancellationToken = default) {
         Message message = update.Message!;
         Int64 senderId = message.From!.Id;
         try {
-            String preamble = _preambleManager.GetPreambleFromDatabase(senderId);
+            String preamble = preambleManager.GetPreambleFromDatabase(senderId);
             await message.ReplyText(
-                _bot,
-                _resourceManager.GetString("your_preamble_custom") + preamble,
+                bot,
+                resourceManager.GetString("your_preamble_custom") + preamble,
                 cancellationToken: cancellationToken);
         } catch (KeyNotFoundException) {
-            String preamble = _preambleManager.GetDefaultPreamble();
+            String preamble = preambleManager.GetDefaultPreamble();
             await message.ReplyText(
-                _bot,
-                _resourceManager.GetString("your_preamble_default") + preamble,
+                bot,
+                resourceManager.GetString("your_preamble_default") + preamble,
                 cancellationToken: cancellationToken);
         }
     }
 
     public async Task OnGetDefaultPreamble(Update update, CancellationToken cancellationToken = default) {
         Message message = update.Message!;
-        String preamble = _preambleManager.GetDefaultPreamble();
+        String preamble = preambleManager.GetDefaultPreamble();
         await message.ReplyText(
-            _bot,
-            _resourceManager.GetString("default_preamble") + preamble,
+            bot,
+            resourceManager.GetString("default_preamble") + preamble,
             cancellationToken: cancellationToken);
     }
 
@@ -203,8 +187,8 @@ public sealed class MessageCommandHandler {
         Message message = update.Message!;
         _usersRequestedCustomPreambleRegistration[message.From!.Id] = 0;
         await message.ReplyText(
-            _bot,
-            _resourceManager.GetString("register_preamble"),
+            bot,
+            resourceManager.GetString("register_preamble"),
             cancellationToken: cancellationToken);
     }
 
@@ -213,35 +197,35 @@ public sealed class MessageCommandHandler {
         String preamble = message.Text!;
         Int64 senderId = message.From!.Id;
         await message.ReplyText(
-            _bot,
-            _resourceManager.GetString("checking_preamble"),
+            bot,
+            resourceManager.GetString("checking_preamble"),
             cancellationToken: cancellationToken);
-        TeXEngine engine = _userOptionsManager.GetEngineOption(senderId);
-        (Boolean valid, String preambleErrorMessage) = _preambleManager.ValidatePreamble(
+        TeXEngine engine = userOptionsManager.GetEngineOption(senderId);
+        (Boolean valid, String preambleErrorMessage) = preambleManager.ValidatePreamble(
             preamble,
             engine,
             cancellationToken);
         if (valid) {
             logger.Debug($"Registering preamble for user {senderId}");
-            _preambleManager.PutPreambleToDatabase(senderId, preamble);
+            preambleManager.PutPreambleToDatabase(senderId, preamble);
             await message.ReplyText(
-                _bot,
-                _resourceManager.GetString("preamble_registered"),
+                bot,
+                resourceManager.GetString("preamble_registered"),
                 cancellationToken: cancellationToken);
             _usersRequestedCustomPreambleRegistration.TryRemove(senderId, out _);
         } else {
-            await message.ReplyText(_bot, preambleErrorMessage, cancellationToken: cancellationToken);
+            await message.ReplyText(bot, preambleErrorMessage, cancellationToken: cancellationToken);
         }
     }
 
     public void OnSetCodeInCaptionOn(Update update) {
         Int64 userId = update.Message!.From!.Id;
-        _userOptionsManager.SetCodeInCaptionOption(userId, true);
+        userOptionsManager.SetCodeInCaptionOption(userId, true);
     }
 
     public void OnSetCodeInCaptionOff(Update update) {
         Int64 userId = update.Message!.From!.Id;
-        _userOptionsManager.SetCodeInCaptionOption(userId, false);
+        userOptionsManager.SetCodeInCaptionOption(userId, false);
     }
 
     public async Task OnSetDpi(Update update, CancellationToken cancellationToken = default) {
@@ -258,15 +242,15 @@ public sealed class MessageCommandHandler {
                 throw new ValueException("Incorrect dpi value");
             }
 
-            _userOptionsManager.SetDpiOption(userId, dpi);
+            userOptionsManager.SetDpiOption(userId, dpi);
             await message.ReplyText(
-                _bot,
-                StringFormatting.Format(_resourceManager.GetString("dpi_set"), dpi),
+                bot,
+                StringFormatting.Format(resourceManager.GetString("dpi_set"), dpi),
                 cancellationToken: cancellationToken);
         } catch (ValueException) {
             await message.ReplyText(
-                _bot,
-                _resourceManager.GetString("dpi_value_error"),
+                bot,
+                resourceManager.GetString("dpi_value_error"),
                 cancellationToken: cancellationToken);
         }
     }
@@ -277,12 +261,12 @@ public sealed class MessageCommandHandler {
         String? value = ExtractCommandArgument(message.Text!);
 
         if (value is not null && value.Equals("default", StringComparison.OrdinalIgnoreCase)) {
-            _userOptionsManager.SetEngineOption(userId, null);
-            TeXEngine defaultEngine = _userOptionsManager.GetEngineOption(userId);
+            userOptionsManager.SetEngineOption(userId, null);
+            TeXEngine defaultEngine = userOptionsManager.GetEngineOption(userId);
             await message.ReplyText(
-                _bot,
+                bot,
                 StringFormatting.Format(
-                    _resourceManager.GetString("engine_reset"),
+                    resourceManager.GetString("engine_reset"),
                     defaultEngine.DisplayName()),
                 cancellationToken: cancellationToken);
             return;
@@ -290,17 +274,17 @@ public sealed class MessageCommandHandler {
 
         if (!TeXEngineExtensions.TryParse(value, out TeXEngine engine)) {
             await message.ReplyText(
-                _bot,
-                _resourceManager.GetString("engine_value_error"),
+                bot,
+                resourceManager.GetString("engine_value_error"),
                 cancellationToken: cancellationToken);
             return;
         }
 
-        _userOptionsManager.SetEngineOption(userId, engine);
+        userOptionsManager.SetEngineOption(userId, engine);
         await message.ReplyText(
-            _bot,
+            bot,
             StringFormatting.Format(
-                _resourceManager.GetString("engine_set"),
+                resourceManager.GetString("engine_set"),
                 engine.DisplayName()),
             cancellationToken: cancellationToken);
     }

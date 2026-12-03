@@ -7,14 +7,10 @@ namespace InXeLaTeXbot.Data;
 /// Exposes per-user options on top of the unified user database. Values that the user has
 /// not set fall back to the bot-wide settings.
 /// </summary>
-public sealed class UserOptionsManager : IUserOptionsManager {
-    private readonly IUserDataStore _userDataStore;
-    private readonly ISettingsProvider _settingsProvider;
-
-    public UserOptionsManager(IUserDataStore? userDataStore = null, ISettingsProvider? settingsProvider = null) {
-        _userDataStore = userDataStore ?? new UserDataStore();
-        _settingsProvider = settingsProvider ?? new SettingsProvider();
-    }
+public sealed class UserOptionsManager(IUserDataStore? userDataStore = null, ISettingsProvider? settingsProvider = null)
+    : IUserOptionsManager {
+    private readonly IUserDataStore _userDataStore = userDataStore ?? new UserDataStore();
+    private readonly ISettingsProvider _settingsProvider = settingsProvider ?? new SettingsProvider();
 
     public Int64 GetDpiOption(Int64 userId) {
         return this.GetUserOptions(userId).Dpi ?? _settingsProvider.Current.DefaultDpi;

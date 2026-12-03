@@ -53,7 +53,12 @@ public sealed class UserRequestQueue {
                 lane.Queue.Enqueue(new WorkItem(work, cancellation));
                 if (!lane.WorkerRunning) {
                     lane.WorkerRunning = true;
-                    _ = Task.Run(() => this.RunLaneSafelyAsync(userId, lane));
+                    // The lane worker lives as long as the queue, not as long as a single
+                    // request, so the per-request token must never be forwarded here. None
+                    // is passed explicitly instead of _shutdown.Token because a token that
+                    // is already cancelled prevents the delegate from running at all, which
+                    // would skip the cleanup in RunLaneAsync's finally block.
+                    _ = Task.Run(() => this.RunLaneSafelyAsync(userId, lane), CancellationToken.None);
                 }
             }
         }

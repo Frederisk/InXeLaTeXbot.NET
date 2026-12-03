@@ -115,6 +115,11 @@ public sealed class TeXBot {
                 _botUsername = me.Username;
                 _commandHandler.BotUsername = _botUsername;
                 logger.Debug("Bot username: " + (_botUsername ?? "<unknown>"));
+            } catch (OperationCanceledException) {
+                // Shutdown while resolving the username. This is not an error: the
+                // polling loop below exits immediately because the token is cancelled,
+                // so cancellation is reported the same way as elsewhere in this method.
+                logger.Debug("Bot username resolution was cancelled.");
             } catch (RequestException err) {
                 logger.Warn("Could not resolve the bot username: " + err.Message);
             }
@@ -146,6 +151,10 @@ public sealed class TeXBot {
                 offset = update.Id + 1;
                 try {
                     await this.DispatchUpdate(update, token);
+                } catch (OperationCanceledException) when (token.IsCancellationRequested) {
+                    // Shutdown during an update: stop dispatching instead of logging the
+                    // cancellation as an unhandled exception.
+                    break;
                 } catch (Exception err) {
                     logger.Warn("Uncaught exception while handling update: " + err.Message);
                 }
@@ -188,7 +197,8 @@ public sealed class TeXBot {
         String message,
         IEnumerable<Int64> userIds,
         ParseMode? parseMode = ParseMode.Html,
-        Boolean force = false) {
-        return _broadcastService.BroadcastHtmlMessageAsync(message, userIds, parseMode, force);
+        Boolean force = false,
+        CancellationToken cancellationToken = default) {
+        return _broadcastService.BroadcastHtmlMessageAsync(message, userIds, parseMode, force, cancellationToken);
     }
 }

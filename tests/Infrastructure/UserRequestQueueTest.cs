@@ -35,8 +35,8 @@ public sealed class UserRequestQueueTest {
 
         for (Int32 index = 0; index < requestCount; index++) {
             Int32 value = index;
-            queue.Enqueue(115, async _ => {
-                await Task.Delay(10);
+            queue.Enqueue(115, async token => {
+                await Task.Delay(10, token);
                 executed.Enqueue(value);
                 if (executed.Count == requestCount) {
                     completed.TrySetResult();
@@ -60,10 +60,10 @@ public sealed class UserRequestQueueTest {
         const Int32 requestCount = 3;
 
         for (Int32 index = 0; index < requestCount; index++) {
-            queue.Enqueue(115, async _ => {
+            queue.Enqueue(115, async token => {
                 UpdateMax(ref maxActive, Interlocked.Increment(ref active));
                 try {
-                    await Task.Delay(20);
+                    await Task.Delay(20, token);
                 } finally {
                     Interlocked.Decrement(ref active);
                     if (Interlocked.Increment(ref completedCount) == requestCount) {
@@ -88,10 +88,10 @@ public sealed class UserRequestQueueTest {
         TaskCompletionSource completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         foreach (Int64 userId in new Int64[] { 1, 2 }) {
-            queue.Enqueue(userId, async _ => {
+            queue.Enqueue(userId, async token => {
                 UpdateMax(ref maxActive, Interlocked.Increment(ref active));
                 try {
-                    await Task.Delay(40);
+                    await Task.Delay(40, token);
                 } finally {
                     Interlocked.Decrement(ref active);
                     if (Interlocked.Increment(ref completedCount) == 2) {
