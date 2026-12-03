@@ -11,7 +11,7 @@ public interface ITeXConverter {
 
     String GetError(IReadOnlyList<String> log);
 
-    void CompileDocument(String fileName, Int64? userId = null);
+    void CompileDocument(String fileName, TeXEngine engine, Int64? userId = null);
 
     void CropPdf(String sessionId);
 

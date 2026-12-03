@@ -1,3 +1,6 @@
+using System.ComponentModel;
+using System.Diagnostics;
+
 namespace InXeLaTeXbot;
 
 /// <summary>
@@ -172,11 +175,11 @@ public sealed class TeXConverter : ITeXConverter {
             }
         }
 
-        return "Unknown LaTeX compilation error";
+        return "Unknown TeX compilation error";
     }
 
-    public void CompileDocument(String fileName, Int64? userId = null) {
-        List<String> cmd = new() { "xelatex" };
+    public void CompileDocument(String fileName, TeXEngine engine, Int64? userId = null) {
+        List<String> cmd = new() { engine.CommandName() };
 
         // Whitelist check (verbatim from the Python implementation).
         if (userId is not null && shell_escape_allowed_user_ids.Contains(userId.Value)) {
@@ -200,6 +203,8 @@ public sealed class TeXConverter : ITeXConverter {
                 cmd.Skip(1).ToArray(),
                 SAFE_ENV,
                 timeout: TimeSpan.FromSeconds(16));
+        } catch (Win32Exception) {
+            throw new ValueException($"{engine.DisplayName()} is not installed or could not be started.");
         } catch (CalledProcessException) {
             String logFile = Path.ChangeExtension(fileName, ".log");
             String msg;
@@ -212,7 +217,7 @@ public sealed class TeXConverter : ITeXConverter {
             logger.Debug(msg);
             throw new ValueException(msg);
         } catch (TimeoutExpiredException) {
-            throw new ValueException("xelatex has likely hung up and had to be killed. Congratulations!");
+            throw new ValueException($"{engine.DisplayName()} has likely hung up and had to be killed. Congratulations!");
         }
     }
 
@@ -294,9 +299,10 @@ public sealed class TeXConverter : ITeXConverter {
         File.WriteAllText(texPath, fileString);
 
         Int64 dpi = _userOptionsManager.GetDpiOption(userId);
+        TeXEngine engine = _userOptionsManager.GetEngineOption(userId);
 
         try {
-            CompileDocument(texPath, userId);
+            CompileDocument(texPath, engine, userId);
 
             String pdfPath = $"build/expression_file_{sessionId}.pdf";
             (Double Width, Double Height, Double TranslationX, Double TranslationY) bbox = ExtractBoundingBox(dpi, pdfPath);

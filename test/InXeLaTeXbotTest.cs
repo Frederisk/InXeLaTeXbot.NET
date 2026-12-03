@@ -9,6 +9,7 @@ namespace InXeLaTeXbot.Tests;
 public sealed class InXeLaTeXbotTest {
     private readonly RecordingTelegramBotClient _bot = new();
     private readonly Mock<IUsersManager> _usersManager = new();
+    private readonly Mock<IUserOptionsManager> _userOptionsManager = new();
     private readonly Mock<IPreambleManager> _preambleManager = new();
     private readonly Mock<IInlineQueryResponseDispatcher> _inlineQueryResponseDispatcher = new();
     private readonly Mock<IMessageQueryResponseDispatcher> _messageQueryResponseDispatcher = new();
@@ -21,6 +22,7 @@ public sealed class InXeLaTeXbotTest {
         _sut = new InXeLaTeXbot(
             _bot,
             usersManager: _usersManager.Object,
+            userOptionsManager: _userOptionsManager.Object,
             preambleManager: _preambleManager.Object,
             inlineQueryResponseDispatcher: _inlineQueryResponseDispatcher.Object,
             messageQueryResponseDispatcher: _messageQueryResponseDispatcher.Object);
@@ -52,7 +54,7 @@ public sealed class InXeLaTeXbotTest {
             maxPreambleLength);
 
         _preambleManager
-            .Setup(manager => manager.ValidatePreamble(tooLongPreamble))
+            .Setup(manager => manager.ValidatePreamble(tooLongPreamble, It.IsAny<TeXEngine>()))
             .Returns((false, expectedMessage));
 
         Update update = TestEnvironment.CreateMessageUpdate(115, "/setcustompreamble");
@@ -72,7 +74,7 @@ public sealed class InXeLaTeXbotTest {
     [Fact]
     public async Task TestCorrectPreambleRegistration() {
         _preambleManager
-            .Setup(manager => manager.ValidatePreamble(It.IsAny<String>()))
+            .Setup(manager => manager.ValidatePreamble(It.IsAny<String>(), It.IsAny<TeXEngine>()))
             .Returns((true, String.Empty));
 
         Update update = TestEnvironment.CreateMessageUpdate(115, "/setcustompreamble");
@@ -101,7 +103,7 @@ public sealed class InXeLaTeXbotTest {
     [Fact]
     public async Task TestPreambleSetupAndEventConsumed() {
         _preambleManager
-            .Setup(manager => manager.ValidatePreamble(It.IsAny<String>()))
+            .Setup(manager => manager.ValidatePreamble(It.IsAny<String>(), It.IsAny<TeXEngine>()))
             .Returns((true, String.Empty));
 
         Update update = TestEnvironment.CreateMessageUpdate(115, "/setcustompreamble");
@@ -144,6 +146,46 @@ public sealed class InXeLaTeXbotTest {
         _messageQueryResponseDispatcher.Verify(
             dispatcher => dispatcher.DispatchMessageQueryResponse(update.Message!),
             Times.Once);
+    }
+
+    [Fact]
+    public async Task TestSetEngine() {
+        await _sut.DispatchUpdate(TestEnvironment.CreateMessageUpdate(115, "/setengine lualatex"));
+
+        _userOptionsManager.Verify(
+            manager => manager.SetEngineOption(115, TeXEngine.LuaLaTeX),
+            Times.Once);
+        Assert.Contains(
+            _bot.FindRequests<SendMessageRequest>(),
+            request => request.Text == "TeX engine set to LuaLaTeX.");
+    }
+
+    [Fact]
+    public async Task TestResetEngine() {
+        _userOptionsManager
+            .Setup(manager => manager.GetEngineOption(115))
+            .Returns(TeXEngine.XeLaTeX);
+
+        await _sut.DispatchUpdate(TestEnvironment.CreateMessageUpdate(115, "/setengine default"));
+
+        _userOptionsManager.Verify(
+            manager => manager.SetEngineOption(115, null),
+            Times.Once);
+        Assert.Contains(
+            _bot.FindRequests<SendMessageRequest>(),
+            request => request.Text == "TeX engine reset to the bot default (XeLaTeX).");
+    }
+
+    [Fact]
+    public async Task TestSetEngineRejectsUnknownEngine() {
+        await _sut.DispatchUpdate(TestEnvironment.CreateMessageUpdate(115, "/setengine klingon"));
+
+        _userOptionsManager.Verify(
+            manager => manager.SetEngineOption(It.IsAny<Int64>(), It.IsAny<TeXEngine?>()),
+            Times.Never);
+        Assert.Contains(
+            _bot.FindRequests<SendMessageRequest>(),
+            request => request.Text == _resourceManager.GetString("engine_value_error"));
     }
 
     [Fact]

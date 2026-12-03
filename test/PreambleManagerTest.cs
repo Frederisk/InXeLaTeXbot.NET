@@ -1,3 +1,5 @@
+using System.ComponentModel;
+
 using Moq;
 
 namespace InXeLaTeXbot.Tests;
@@ -31,22 +33,28 @@ public sealed class PreambleManagerTest : IDisposable {
     public void TestValidatePreamble() {
         PreambleManager sut = new(_resourceManager);
 
-        Assert.Equal((true, String.Empty), sut.ValidatePreamble(sut.GetDefaultPreamble()));
+        Assert.Equal((true, String.Empty), sut.ValidatePreamble(sut.GetDefaultPreamble(), TeXEngine.XeLaTeX));
 
         String incorrectPreamble = @"\documentclass[12pt]{article}\usepackage{mathbb}";
         Assert.Equal(
             (false, _resourceManager.GetString("preamble_invalid") + "\n! LaTeX Error: File `mathbb.sty' not found.\n"),
-            sut.ValidatePreamble(incorrectPreamble));
+            sut.ValidatePreamble(incorrectPreamble, TeXEngine.XeLaTeX));
 
         String tooLongPreamble = new('x', (Int32)_settingsProvider.Current.MaxPreambleLength + 1);
         String message = StringFormatting.Format(
             _resourceManager.GetString("preamble_too_long"),
             _settingsProvider.Current.MaxPreambleLength);
-        Assert.Equal((false, message), sut.ValidatePreamble(tooLongPreamble));
+        Assert.Equal((false, message), sut.ValidatePreamble(tooLongPreamble, TeXEngine.XeLaTeX));
     }
 
-    [Fact]
-    public void TestValidatePreambleUsesXeLaTeXOptions() {
+    [Theory]
+    [InlineData(TeXEngine.XeLaTeX, "xelatex", "-no-pdf")]
+    [InlineData(TeXEngine.LuaLaTeX, "lualatex", "--draftmode")]
+    [InlineData(TeXEngine.PdfLaTeX, "pdflatex", "-draftmode")]
+    public void TestValidatePreambleUsesSelectedEngine(
+        TeXEngine engine,
+        String commandName,
+        String noOutputArgument) {
         _processRunner
             .Setup(runner => runner.Run(
                 It.IsAny<String>(),
@@ -56,15 +64,15 @@ public sealed class PreambleManagerTest : IDisposable {
                 It.IsAny<Boolean>()))
             .Returns(String.Empty);
 
-        Assert.Equal((true, String.Empty), _sut.ValidatePreamble(_sut.GetDefaultPreamble()));
+        Assert.Equal((true, String.Empty), _sut.ValidatePreamble(_sut.GetDefaultPreamble(), engine));
 
         _processRunner.Verify(
             runner => runner.Run(
-                "xelatex",
+                commandName,
                 It.Is<IReadOnlyList<String>>(arguments => arguments.SequenceEqual(new[]
                 {
                     "-interaction=nonstopmode",
-                    "-no-pdf",
+                    noOutputArgument,
                     "-halt-on-error",
                     "-output-directory",
                     "./build",
@@ -74,6 +82,23 @@ public sealed class PreambleManagerTest : IDisposable {
                 TimeSpan.FromSeconds(PreambleManager.PREAMBLE_VALIDATION_TIMEOUT),
                 true),
             Times.Once);
+    }
+
+    [Fact]
+    public void TestValidatePreambleHandlesMissingEngine() {
+        _processRunner
+            .Setup(runner => runner.Run(
+                It.IsAny<String>(),
+                It.IsAny<IReadOnlyList<String>>(),
+                It.IsAny<IReadOnlyDictionary<String, String?>?>(),
+                It.IsAny<TimeSpan?>(),
+                It.IsAny<Boolean>()))
+            .Throws(new Win32Exception());
+
+        (Boolean valid, String message) = _sut.ValidatePreamble("x", TeXEngine.LuaLaTeX);
+
+        Assert.False(valid);
+        Assert.Contains("LuaLaTeX", message);
     }
 
     [Fact]
@@ -90,7 +115,7 @@ public sealed class PreambleManagerTest : IDisposable {
         String expectedMessage = StringFormatting.Format(
             _resourceManager.GetString("preamble_timeout"),
             PreambleManager.PREAMBLE_VALIDATION_TIMEOUT);
-        Assert.Equal((false, expectedMessage), _sut.ValidatePreamble(_sut.GetDefaultPreamble()));
+        Assert.Equal((false, expectedMessage), _sut.ValidatePreamble(_sut.GetDefaultPreamble(), TeXEngine.XeLaTeX));
     }
 
     [Fact]
@@ -105,7 +130,7 @@ public sealed class PreambleManagerTest : IDisposable {
             .Throws(new CalledProcessException(1, String.Empty));
         File.WriteAllText("./build/validate_preamble.log", "! Missing something\nnext line\n");
 
-        (Boolean valid, String message) = _sut.ValidatePreamble(_sut.GetDefaultPreamble());
+        (Boolean valid, String message) = _sut.ValidatePreamble(_sut.GetDefaultPreamble(), TeXEngine.XeLaTeX);
 
         Assert.False(valid);
         Assert.Equal(_resourceManager.GetString("preamble_invalid") + "\n! Missing something\nnext line", message);
@@ -123,7 +148,7 @@ public sealed class PreambleManagerTest : IDisposable {
             .Throws(new CalledProcessException(1, String.Empty));
         File.WriteAllText("./build/validate_preamble.log", "No LaTeX error marker here\n");
 
-        (Boolean valid, String message) = _sut.ValidatePreamble(_sut.GetDefaultPreamble());
+        (Boolean valid, String message) = _sut.ValidatePreamble(_sut.GetDefaultPreamble(), TeXEngine.XeLaTeX);
 
         Assert.False(valid);
         Assert.Equal(_resourceManager.GetString("preamble_invalid"), message);

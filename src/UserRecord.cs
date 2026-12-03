@@ -11,7 +11,7 @@ public sealed class UserRecord {
 
     public Boolean? ShowCodeInCaption { get; set; }
 
-    public String? Engine { get; set; }
+    public TeXEngine? Engine { get; set; }
 
     public UserRecord Clone() {
         return new UserRecord {

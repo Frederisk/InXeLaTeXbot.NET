@@ -36,6 +36,17 @@ public sealed class UserOptionsManagerTest : IDisposable {
     }
 
     [Fact]
+    public void TestEngineOption() {
+        Assert.Equal(TeXEngine.XeLaTeX, _sut.GetEngineOption(115));
+
+        _sut.SetEngineOption(115, TeXEngine.LuaLaTeX);
+        Assert.Equal(TeXEngine.LuaLaTeX, _sut.GetEngineOption(115));
+
+        _sut.SetEngineOption(115, null);
+        Assert.Equal(TeXEngine.XeLaTeX, _sut.GetEngineOption(115));
+    }
+
+    [Fact]
     public void TestMissingOptionFallsBackToSettings() {
         _userDataStore.Update(117, record => record.Dpi = 500);
 
@@ -49,6 +60,7 @@ public sealed class UserOptionsManagerTest : IDisposable {
             Current = new BotSettings {
                 DefaultDpi = 600,
                 ShowCodeInCaptionByDefault = true,
+                DefaultEngine = TeXEngine.PdfLaTeX,
             },
         };
         String filePath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".xml");
@@ -56,6 +68,7 @@ public sealed class UserOptionsManagerTest : IDisposable {
 
         Assert.Equal(600, sut.GetDpiOption(999));
         Assert.True(sut.GetCodeInCaptionOption(999));
+        Assert.Equal(TeXEngine.PdfLaTeX, sut.GetEngineOption(999));
         Assert.Equal(600, sut.GetDefaultUserOptions().Dpi);
     }
 

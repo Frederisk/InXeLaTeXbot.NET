@@ -146,6 +146,9 @@ public sealed class InXeLaTeXbot {
                 case "setdpi":
                     await OnSetDpi(update, cancellationToken);
                     return;
+                case "setengine":
+                    await OnSetEngine(update, cancellationToken);
+                    return;
             }
 
             await DispatchTextMessage(update, cancellationToken);
@@ -271,7 +274,8 @@ public sealed class InXeLaTeXbot {
             _bot,
             _resourceManager.GetString("checking_preamble"),
             cancellationToken: cancellationToken);
-        (Boolean valid, String preambleErrorMessage) = _preambleManager.ValidatePreamble(preamble);
+        TeXEngine engine = _userOptionsManager.GetEngineOption(senderId);
+        (Boolean valid, String preambleErrorMessage) = _preambleManager.ValidatePreamble(preamble, engine);
         if (valid) {
             logger.Debug($"Registering preamble for user {senderId}");
             _preambleManager.PutPreambleToDatabase(senderId, preamble);
@@ -331,6 +335,40 @@ public sealed class InXeLaTeXbot {
                 _resourceManager.GetString("dpi_value_error"),
                 cancellationToken: cancellationToken);
         }
+    }
+
+    public async Task OnSetEngine(Update update, CancellationToken cancellationToken = default) {
+        Message message = update.Message!;
+        Int64 userId = message.From!.Id;
+        String? value = ExtractCommandArgument(message.Text!);
+
+        if (value is not null && value.Equals("default", StringComparison.OrdinalIgnoreCase)) {
+            _userOptionsManager.SetEngineOption(userId, null);
+            TeXEngine defaultEngine = _userOptionsManager.GetEngineOption(userId);
+            await message.ReplyText(
+                _bot,
+                StringFormatting.Format(
+                    _resourceManager.GetString("engine_reset"),
+                    defaultEngine.DisplayName()),
+                cancellationToken: cancellationToken);
+            return;
+        }
+
+        if (!TeXEngineExtensions.TryParse(value, out TeXEngine engine)) {
+            await message.ReplyText(
+                _bot,
+                _resourceManager.GetString("engine_value_error"),
+                cancellationToken: cancellationToken);
+            return;
+        }
+
+        _userOptionsManager.SetEngineOption(userId, engine);
+        await message.ReplyText(
+            _bot,
+            StringFormatting.Format(
+                _resourceManager.GetString("engine_set"),
+                engine.DisplayName()),
+            cancellationToken: cancellationToken);
     }
 
     public void OnInlineQuery(Update update) {
@@ -407,6 +445,16 @@ public sealed class InXeLaTeXbot {
         }
 
         return -userId;
+    }
+
+    private static String? ExtractCommandArgument(String text) {
+        Int32 end = 1;
+        while (end < text.Length && !Char.IsWhiteSpace(text[end])) {
+            end++;
+        }
+
+        String argument = text[end..].Trim();
+        return argument.Length == 0 ? null : argument;
     }
 
     private static String? ExtractCommand(String text) {

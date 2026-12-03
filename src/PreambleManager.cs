@@ -1,7 +1,10 @@
+using System.ComponentModel;
+
 namespace InXeLaTeXbot;
 
 /// <summary>
-/// Stores user preambles and validates them by compiling a small test document with xelatex.
+/// Stores user preambles and validates them by compiling a small test document with the
+/// selected TeX engine.
 /// </summary>
 public sealed class PreambleManager : IPreambleManager {
     private static readonly LoggingServer logger = LoggingServer.GetInstance();
@@ -52,7 +55,7 @@ public sealed class PreambleManager : IPreambleManager {
         return null;
     }
 
-    public (Boolean Valid, String ErrorMessage) ValidatePreamble(String preamble) {
+    public (Boolean Valid, String ErrorMessage) ValidatePreamble(String preamble, TeXEngine engine) {
         Int64 maxPreambleLength = _settingsProvider.Current.MaxPreambleLength;
         if (preamble.Length > maxPreambleLength) {
             return (false, StringFormatting.Format(
@@ -65,11 +68,11 @@ public sealed class PreambleManager : IPreambleManager {
 
         try {
             _processRunner.Run(
-                "xelatex",
+                engine.CommandName(),
                 new[]
                 {
                     "-interaction=nonstopmode",
-                    "-no-pdf",
+                    engine.NoOutputArgument(),
                     "-halt-on-error",
                     "-output-directory",
                     "./build",
@@ -79,6 +82,12 @@ public sealed class PreambleManager : IPreambleManager {
                 closeStandardInput: true);
 
             return (true, String.Empty);
+        } catch (Win32Exception) {
+            String msg = StringFormatting.Format(
+                _resourceManager.GetString("engine_not_found"),
+                engine.DisplayName());
+            logger.Warn(msg);
+            return (false, msg);
         } catch (CalledProcessException) {
             String[] lines = File.ReadAllLines("./build/validate_preamble.log");
             String? error = GetError(lines);

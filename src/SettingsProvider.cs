@@ -56,9 +56,9 @@ public sealed class SettingsProvider : ISettingsProvider {
         Int64? maxPreambleLength = TryParseInt64(root.Element("max_preamble_length")?.Value);
 
         return new BotSettings {
-            DefaultEngine = String.IsNullOrWhiteSpace(engine)
-                ? BotSettings.DefaultEngineName
-                : engine.Trim(),
+            DefaultEngine = TeXEngineExtensions.TryParse(engine, out TeXEngine parsedEngine)
+                ? parsedEngine
+                : TeXEngine.XeLaTeX,
             DefaultDpi = defaultDpi is > 0 ? defaultDpi.Value : BotSettings.DefaultDpiValue,
             ShowCodeInCaptionByDefault = showCodeInCaption ?? BotSettings.DefaultShowCodeInCaption,
             MaxPreambleLength = maxPreambleLength is > 0
@@ -72,7 +72,7 @@ public sealed class SettingsProvider : ISettingsProvider {
             new XDeclaration("1.0", "utf-8", null),
             new XElement(
                 "settings",
-                new XElement("default_engine", settings.DefaultEngine),
+                new XElement("default_engine", settings.DefaultEngine.CommandName()),
                 new XElement("default_dpi", settings.DefaultDpi),
                 new XElement(
                     "show_code_in_caption_by_default",
