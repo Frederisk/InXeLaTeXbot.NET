@@ -56,13 +56,23 @@ public sealed class MessageQueryResponseDispatcher : IMessageQueryResponseDispat
                 cancellationToken: cancellationToken);
             using (imageStream)
             using (pdfStream) {
-                await _bot.SendDocument(
-                    chatId: chatId,
-                    document: new InputFileStream(pdfStream!, "expression.pdf"),
+                await TelegramRetry.ExecuteAsync(
+                    token => {
+                        pdfStream!.Position = 0;
+                        return _bot.SendDocument(
+                            chatId: chatId,
+                            document: new InputFileStream(pdfStream, "expression.pdf"),
+                            cancellationToken: token);
+                    },
                     cancellationToken: cancellationToken);
-                await _bot.SendPhoto(
-                    chatId: chatId,
-                    photo: new InputFileStream(imageStream),
+                await TelegramRetry.ExecuteAsync(
+                    token => {
+                        imageStream.Position = 0;
+                        return _bot.SendPhoto(
+                            chatId: chatId,
+                            photo: new InputFileStream(imageStream),
+                            cancellationToken: token);
+                    },
                     cancellationToken: cancellationToken);
             }
         } catch (ValueException err) {
@@ -76,9 +86,11 @@ public sealed class MessageQueryResponseDispatcher : IMessageQueryResponseDispat
             logger.Warn("Uncaught exception: " + err.Message);
         } finally {
             if (errorMessage is not null) {
-                await _bot.SendMessage(
-                    chatId: chatId,
-                    text: errorMessage,
+                await TelegramRetry.ExecuteAsync(
+                    token => _bot.SendMessage(
+                        chatId: chatId,
+                        text: errorMessage,
+                        cancellationToken: token),
                     cancellationToken: cancellationToken);
             }
 

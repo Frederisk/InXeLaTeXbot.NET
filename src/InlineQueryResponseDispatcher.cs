@@ -88,10 +88,15 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
             // A null result means the expression was not rendered (cancelled by a newer
             // query or the bot is stopping). Answering would send an invalid result.
             if (result is not null) {
-                await _bot.AnswerInlineQuery(
-                    queryId,
-                    results: [result],
-                    cacheTime: 0,
+                await TelegramRetry.ExecuteAsync<Boolean>(
+                    async token => {
+                        await _bot.AnswerInlineQuery(
+                            queryId,
+                            results: [result],
+                            cacheTime: 0,
+                            cancellationToken: token);
+                        return true;
+                    },
                     cancellationToken: cancellationToken);
                 logger.Debug($"Answered to inline query from {senderId}, expression: {expression}");
             }
@@ -119,34 +124,32 @@ public sealed class InlineQueryResponseDispatcher : IInlineQueryResponseDispatch
         String caption,
         Boolean codeInCaption,
         CancellationToken cancellationToken = default) {
-        Int32 attempts = 0;
-        String? errorMessage = null;
+        try {
+            Message uploadedMessage = await TelegramRetry.ExecuteAsync(
+                token => {
+                    if (image.CanSeek) {
+                        image.Position = 0;
+                    }
 
-        while (attempts < 3) {
-            try {
-                if (image.CanSeek) {
-                    image.Position = 0;
-                }
+                    return _bot.SendPhoto(
+                        chatId: _devnullChatId,
+                        photo: new InputFileStream(image),
+                        cancellationToken: token);
+                },
+                maxAttempts: 3,
+                cancellationToken: cancellationToken);
+            String latexPictureId = uploadedMessage.Photo![0].FileId;
+            logger.Debug($"Image successfully uploaded for {expression}");
 
-                Message uploadedMessage = await _bot.SendPhoto(
-                    chatId: _devnullChatId,
-                    photo: new InputFileStream(image),
-                    cancellationToken: cancellationToken);
-                String latexPictureId = uploadedMessage.Photo![0].FileId;
-                logger.Debug($"Image successfully uploaded for {expression}");
-
-                return new InlineQueryResultCachedPhoto("0", latexPictureId) {
-                    Caption = caption,
-                    ParseMode = codeInCaption ? ParseMode.None : ParseMode.Markdown,
-                };
-            } catch (RequestException err) {
-                errorMessage = _resourceManager.GetString("telegram_error") + err.Message;
-                logger.Warn(errorMessage);
-                attempts++;
-            }
+            return new InlineQueryResultCachedPhoto("0", latexPictureId) {
+                Caption = caption,
+                ParseMode = codeInCaption ? ParseMode.None : ParseMode.Markdown,
+            };
+        } catch (RequestException err) {
+            String errorMessage = _resourceManager.GetString("telegram_error") + err.Message;
+            logger.Warn(errorMessage);
+            return new InlineQueryResultArticle("0", errorMessage, new InputTextMessageContent(expression));
         }
-
-        return new InlineQueryResultArticle("0", errorMessage!, new InputTextMessageContent(expression));
     }
 
     public String ProcessMultilineComments(Int64 senderId, String expression) {

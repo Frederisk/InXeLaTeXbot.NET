@@ -29,6 +29,7 @@ public sealed class InXeLaTeXbot {
     private readonly HashSet<Int64> _usersRequestedCustomPreambleRegistration = new();
     private readonly SemaphoreSlim _executor = new(32, 32);
     private readonly CancellationTokenSource _cancellationTokenSource = new();
+    private String? _botUsername;
 
     public InXeLaTeXbot(
         ITelegramBotClient bot,
@@ -41,10 +42,12 @@ public sealed class InXeLaTeXbot {
         IInlineQueryResponseDispatcher? inlineQueryResponseDispatcher = null,
         IMessageQueryResponseDispatcher? messageQueryResponseDispatcher = null,
         IUserDataStore? userDataStore = null,
-        ISettingsProvider? settingsProvider = null) {
+        ISettingsProvider? settingsProvider = null,
+        String? botUsername = null) {
         Directory.CreateDirectory("build");
 
         _bot = bot;
+        _botUsername = botUsername;
         _resourceManager = resourceManager ?? new ResourceManager();
         IUserDataStore resolvedUserDataStore = userDataStore ?? new UserDataStore();
         ISettingsProvider resolvedSettingsProvider = settingsProvider ?? new SettingsProvider();
@@ -98,6 +101,16 @@ public sealed class InXeLaTeXbot {
             CancellationTokenSource.CreateLinkedTokenSource(_cancellationTokenSource.Token, cancellationToken);
         CancellationToken token = linkedSource.Token;
 
+        if (String.IsNullOrEmpty(_botUsername)) {
+            try {
+                User me = await _bot.GetMe(token);
+                _botUsername = me.Username;
+                logger.Debug("Bot username: " + (_botUsername ?? "<unknown>"));
+            } catch (RequestException err) {
+                logger.Warn("Could not resolve the bot username: " + err.Message);
+            }
+        }
+
         Int32 offset = 0;
         while (!token.IsCancellationRequested) {
             Update[]? updates;
@@ -139,7 +152,12 @@ public sealed class InXeLaTeXbot {
 
     public async Task DispatchUpdate(Update update, CancellationToken cancellationToken = default) {
         if (update.Type == UpdateType.Message && update.Message is { } message && message.Text is not null) {
-            String? command = ExtractCommand(message.Text);
+            String? command = ExtractCommand(message.Text, _botUsername);
+            if (command is null && message.Text.StartsWith('/')) {
+                logger.Debug("Ignored an unknown command or a command addressed to another bot: " + message.Text);
+                return;
+            }
+
             switch (command) {
                 case "start":
                     await OnStart(update, cancellationToken);
@@ -173,6 +191,11 @@ public sealed class InXeLaTeXbot {
                     return;
             }
 
+            if (command is not null) {
+                logger.Debug("Ignored unknown command: " + command);
+                return;
+            }
+
             await DispatchTextMessage(update, cancellationToken);
             return;
         }
@@ -195,9 +218,14 @@ public sealed class InXeLaTeXbot {
             _resourceManager.GetString("greeting_line_one"),
             cancellationToken: cancellationToken);
         using (FileStream f = File.OpenRead("resources/demo.png")) {
-            await _bot.SendPhoto(
-                chatId: message.From.Id,
-                photo: new InputFileStream(f),
+            await TelegramRetry.ExecuteAsync(
+                token => {
+                    f.Position = 0;
+                    return _bot.SendPhoto(
+                        chatId: message.Chat.Id,
+                        photo: new InputFileStream(f),
+                        cancellationToken: token);
+                },
                 cancellationToken: cancellationToken);
         }
 
@@ -339,7 +367,7 @@ public sealed class InXeLaTeXbot {
         Message message = update.Message!;
         Int64 userId = message.From!.Id;
         String text = message.Text!;
-        String valueText = text.Length > 8 ? text[8..] : String.Empty;
+        String? valueText = ExtractCommandArgument(text);
         try {
             if (!Int64.TryParse(valueText, NumberStyles.Integer, CultureInfo.InvariantCulture, out Int64 dpi)) {
                 throw new ValueException("Incorrect dpi value");
@@ -454,25 +482,27 @@ public sealed class InXeLaTeXbot {
     }
 
     private async Task<Int64> SendMessageToUser(Int64 userId, String message, ParseMode? parseMode = ParseMode.Html) {
-        Int32 attempt = 0;
-        while (attempt < 10) {
-            try {
-                await _bot.SendMessage(
+        try {
+            await TelegramRetry.ExecuteAsync(
+                token => _bot.SendMessage(
                     chatId: userId,
                     text: message,
-                    parseMode: parseMode ?? ParseMode.None);
-                return userId;
-            } catch (RequestException err) {
-                attempt++;
-                logger.Warn($"Could not broadcast message for {userId}, error: {err.Message}");
-                await Task.Delay(TimeSpan.FromSeconds(15));
-            }
+                    parseMode: parseMode ?? ParseMode.None,
+                    cancellationToken: token),
+                maxAttempts: 10,
+                cancellationToken: _cancellationTokenSource.Token);
+            return userId;
+        } catch (RequestException err) {
+            logger.Warn($"Could not broadcast message for {userId}, error: {err.Message}");
+            return -userId;
         }
-
-        return -userId;
     }
 
     private static String? ExtractCommandArgument(String text) {
+        if (!text.StartsWith('/')) {
+            return null;
+        }
+
         Int32 end = 1;
         while (end < text.Length && !Char.IsWhiteSpace(text[end])) {
             end++;
@@ -482,7 +512,7 @@ public sealed class InXeLaTeXbot {
         return argument.Length == 0 ? null : argument;
     }
 
-    private static String? ExtractCommand(String text) {
+    private static String? ExtractCommand(String text, String? botUsername) {
         if (!text.StartsWith('/')) {
             return null;
         }
@@ -495,7 +525,12 @@ public sealed class InXeLaTeXbot {
         String commandText = text[1..end];
         Int32 atIndex = commandText.IndexOf('@');
         if (atIndex >= 0) {
+            String target = commandText[(atIndex + 1)..];
             commandText = commandText[..atIndex];
+            if (String.IsNullOrEmpty(target)
+                || !String.Equals(target, botUsername, StringComparison.OrdinalIgnoreCase)) {
+                return null;
+            }
         }
 
         return commandText.Length == 0 ? null : commandText.ToLowerInvariant();

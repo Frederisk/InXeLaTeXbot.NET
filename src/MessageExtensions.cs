@@ -15,11 +15,13 @@ public static class MessageExtensions {
         String text,
         ParseMode parseMode = ParseMode.None,
         CancellationToken cancellationToken = default) {
-        return bot.SendMessage(
-            chatId: message.Chat.Id,
-            text: text,
-            parseMode: parseMode,
-            replyParameters: new ReplyParameters { MessageId = message.MessageId },
+        return TelegramRetry.ExecuteAsync(
+            token => bot.SendMessage(
+                chatId: message.Chat.Id,
+                text: text,
+                parseMode: parseMode,
+                replyParameters: new ReplyParameters { MessageId = message.MessageId },
+                cancellationToken: token),
             cancellationToken: cancellationToken);
     }
 }
