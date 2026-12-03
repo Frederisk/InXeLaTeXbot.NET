@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace InXeLaTeXbot;
 
 /// <summary>
@@ -11,16 +9,18 @@ public sealed class PreambleManager : IPreambleManager {
     public const Int32 PREAMBLE_VALIDATION_TIMEOUT = 60;
 
     private readonly IResourceManager _resourceManager;
-    private readonly String _preamblesFile;
+    private readonly IUserDataStore _userDataStore;
+    private readonly ISettingsProvider _settingsProvider;
     private readonly IProcessRunner _processRunner;
-    private readonly Lock _lock = new();
 
     public PreambleManager(
         IResourceManager resourceManager,
-        String preamblesFile = "./resources/preambles.json",
+        IUserDataStore? userDataStore = null,
+        ISettingsProvider? settingsProvider = null,
         IProcessRunner? processRunner = null) {
         _resourceManager = resourceManager;
-        _preamblesFile = preamblesFile;
+        _userDataStore = userDataStore ?? new UserDataStore();
+        _settingsProvider = settingsProvider ?? new SettingsProvider();
         _processRunner = processRunner ?? new ProcessRunner();
     }
 
@@ -29,18 +29,16 @@ public sealed class PreambleManager : IPreambleManager {
     }
 
     public String GetPreambleFromDatabase(Int64 preambleId) {
-        lock (_lock) {
-            Dictionary<Int64, String> preambles = ReadPreambles();
-            return preambles[preambleId];
+        String? preamble = _userDataStore.Find(preambleId)?.Preamble;
+        if (preamble is null) {
+            throw new KeyNotFoundException($"No custom preamble is stored for user {preambleId}.");
         }
+
+        return preamble;
     }
 
     public void PutPreambleToDatabase(Int64 preambleId, String preamble) {
-        lock (_lock) {
-            Dictionary<Int64, String> preambles = ReadPreambles();
-            preambles[preambleId] = preamble;
-            WritePreambles(preambles);
-        }
+        _userDataStore.Update(preambleId, record => record.Preamble = preamble);
     }
 
     public String? GetError(IReadOnlyList<String> log) {
@@ -55,7 +53,7 @@ public sealed class PreambleManager : IPreambleManager {
     }
 
     public (Boolean Valid, String ErrorMessage) ValidatePreamble(String preamble) {
-        Int64 maxPreambleLength = _resourceManager.GetNumber("max_preamble_length");
+        Int64 maxPreambleLength = _settingsProvider.Current.MaxPreambleLength;
         if (preamble.Length > maxPreambleLength) {
             return (false, StringFormatting.Format(
                 _resourceManager.GetString("preamble_too_long"),
@@ -103,15 +101,5 @@ public sealed class PreambleManager : IPreambleManager {
                 File.Delete(file);
             }
         }
-    }
-
-    private Dictionary<Int64, String> ReadPreambles() {
-        String json = File.ReadAllText(_preamblesFile);
-        return JsonSerializer.Deserialize<Dictionary<Int64, String>>(json)
-               ?? new Dictionary<Int64, String>();
-    }
-
-    private void WritePreambles(Dictionary<Int64, String> preambles) {
-        File.WriteAllText(_preamblesFile, JsonSerializer.Serialize(preambles));
     }
 }

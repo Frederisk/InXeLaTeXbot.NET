@@ -1,20 +1,12 @@
 namespace InXeLaTeXbot;
 
 /// <summary>
-/// Replaces <c>setup.ps1</c>: ensures that the directories and runtime data files required
+/// Replaces <c>setup.ps1</c>: ensures that the directories and the settings file required
 /// by the bot exist before it starts. Existing files are never overwritten, so running the
 /// bot multiple times is safe.
 /// </summary>
 public static class RuntimeBootstrap {
-    /// <summary>
-    /// Files that only contain data written by the bot. They are git-ignored and are
-    /// created with an empty JSON object when they are missing.
-    /// </summary>
-    public static readonly IReadOnlyList<String> ResourceDatabaseFiles = new[] {
-        "options.json",
-        "preambles.json",
-        "users.json",
-    };
+    public const String SettingsFileName = "settings.xml";
 
     /// <summary>
     /// Files that must be shipped with the application. They cannot be generated and a
@@ -23,7 +15,6 @@ public static class RuntimeBootstrap {
     /// </summary>
     public static readonly IReadOnlyList<String> RequiredResourceFiles = new[] {
         "strings.json",
-        "numbers.json",
         "default_preamble.txt",
         "demo.png",
         "available_commands.html",
@@ -40,12 +31,8 @@ public static class RuntimeBootstrap {
             Directory.CreateDirectory(Path.Combine(rootDirectory, directory));
         }
 
-        foreach (String fileName in ResourceDatabaseFiles) {
-            String path = Path.Combine(rootDirectory, "resources", fileName);
-            if (!File.Exists(path)) {
-                File.WriteAllText(path, "{}");
-            }
-        }
+        String settingsPath = Path.Combine(rootDirectory, "resources", SettingsFileName);
+        SettingsProvider.EnsureSettingsFile(settingsPath);
     }
 
     public static IReadOnlyList<String> FindMissingResourceFiles(String rootDirectory = ".") {

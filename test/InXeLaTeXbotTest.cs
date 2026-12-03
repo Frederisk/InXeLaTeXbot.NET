@@ -16,9 +16,6 @@ public sealed class InXeLaTeXbotTest {
     private readonly InXeLaTeXbot _sut;
 
     public InXeLaTeXbotTest() {
-        _usersManager
-            .Setup(manager => manager.GetKnownUsers())
-            .Returns(new List<Int64>());
         _bot.ResponseFactory = _ => new Message();
 
         _sut = new InXeLaTeXbot(
@@ -32,23 +29,23 @@ public sealed class InXeLaTeXbotTest {
     [Fact]
     public async Task TestOnStart() {
         _usersManager
-            .Setup(manager => manager.GetKnownUsers())
-            .Returns(new List<Int64> { 273230920 });
+            .Setup(manager => manager.IsKnownUser(273230920))
+            .Returns(true);
 
         await _sut.OnStart(TestEnvironment.CreateMessageUpdate(273230920, "/start"));
         _usersManager.Verify(
-            manager => manager.SetUser(It.IsAny<Int64>(), It.IsAny<Dictionary<String, Object?>>()),
+            manager => manager.AddUser(It.IsAny<Int64>()),
             Times.Never);
 
         await _sut.OnStart(TestEnvironment.CreateMessageUpdate(999, "/start"));
         _usersManager.Verify(
-            manager => manager.SetUser(It.IsAny<Int64>(), It.IsAny<Dictionary<String, Object?>>()),
+            manager => manager.AddUser(999),
             Times.Once);
     }
 
     [Fact]
     public async Task TestIncorrectPreambleRegistration() {
-        Int64 maxPreambleLength = _resourceManager.GetNumber("max_preamble_length");
+        Int64 maxPreambleLength = new BotSettings().MaxPreambleLength;
         String tooLongPreamble = new('x', (Int32)maxPreambleLength + 1);
         String expectedMessage = StringFormatting.Format(
             _resourceManager.GetString("preamble_too_long"),

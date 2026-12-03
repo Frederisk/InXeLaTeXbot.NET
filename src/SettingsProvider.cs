@@ -1,0 +1,92 @@
+using System.Globalization;
+using System.Xml.Linq;
+
+namespace InXeLaTeXbot;
+
+/// <summary>
+/// Loads the bot-wide settings once and keeps them in memory. A missing or unreadable file
+/// falls back to <see cref="BotSettings"/> defaults so that the bot can still start.
+/// </summary>
+public sealed class SettingsProvider : ISettingsProvider {
+    public const String DefaultPath = "resources/settings.xml";
+
+    private static readonly LoggingServer logger = LoggingServer.GetInstance();
+
+    private readonly String _filePath;
+    private readonly Lock _lock = new();
+    private BotSettings? _settings;
+
+    public SettingsProvider(String filePath = DefaultPath) {
+        _filePath = filePath;
+    }
+
+    public BotSettings Current {
+        get {
+            lock (_lock) {
+                _settings ??= Load();
+                return _settings.Clone();
+            }
+        }
+    }
+
+    public static void EnsureSettingsFile(String filePath = DefaultPath) {
+        if (File.Exists(filePath)) {
+            return;
+        }
+
+        XmlFile.SaveAtomic(CreateDocument(new BotSettings()), filePath);
+    }
+
+    private BotSettings Load() {
+        XDocument? document = XmlFile.TryLoad(_filePath, out String? error);
+        if (error is not null) {
+            logger.Warn($"Could not read {_filePath}: {error}. Using default settings.");
+            return new BotSettings();
+        }
+
+        if (document?.Root is null) {
+            return new BotSettings();
+        }
+
+        XElement root = document.Root;
+        String? engine = root.Element("default_engine")?.Value;
+        Int64? defaultDpi = TryParseInt64(root.Element("default_dpi")?.Value);
+        Boolean? showCodeInCaption = TryParseBoolean(
+            root.Element("show_code_in_caption_by_default")?.Value);
+        Int64? maxPreambleLength = TryParseInt64(root.Element("max_preamble_length")?.Value);
+
+        return new BotSettings {
+            DefaultEngine = String.IsNullOrWhiteSpace(engine)
+                ? BotSettings.DefaultEngineName
+                : engine.Trim(),
+            DefaultDpi = defaultDpi is > 0 ? defaultDpi.Value : BotSettings.DefaultDpiValue,
+            ShowCodeInCaptionByDefault = showCodeInCaption ?? BotSettings.DefaultShowCodeInCaption,
+            MaxPreambleLength = maxPreambleLength is > 0
+                ? maxPreambleLength.Value
+                : BotSettings.DefaultMaxPreambleLength,
+        };
+    }
+
+    private static XDocument CreateDocument(BotSettings settings) {
+        return new XDocument(
+            new XDeclaration("1.0", "utf-8", null),
+            new XElement(
+                "settings",
+                new XElement("default_engine", settings.DefaultEngine),
+                new XElement("default_dpi", settings.DefaultDpi),
+                new XElement(
+                    "show_code_in_caption_by_default",
+                    settings.ShowCodeInCaptionByDefault ? "true" : "false"),
+                new XElement("max_preamble_length", settings.MaxPreambleLength)));
+    }
+
+    private static Int64? TryParseInt64(String? value) {
+        return Int64.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out Int64 parsed)
+            ? parsed
+            : null;
+    }
+
+    private static Boolean? TryParseBoolean(String? value) {
+        return Boolean.TryParse(value, out Boolean parsed) ? parsed : null;
+    }
+}

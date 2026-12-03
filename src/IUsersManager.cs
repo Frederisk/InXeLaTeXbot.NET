@@ -1,9 +1,9 @@
 namespace InXeLaTeXbot;
 
 public interface IUsersManager {
-    ICollection<Int64> GetKnownUsers();
+    IReadOnlyCollection<Int64> GetKnownUsers();
 
-    Dictionary<String, Object?> GetUser(Int64 userId);
+    Boolean IsKnownUser(Int64 userId);
 
-    void SetUser(Int64 userId, Dictionary<String, Object?> user);
+    void AddUser(Int64 userId);
 }
